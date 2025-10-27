@@ -1,0 +1,41 @@
+
+<!--Simple Interface--> 
+
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Reviews Moderation</title>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="logo">Made in Portugal Store Moderation</div>
+        <h1>Spam and Malicious Reviews Detection</h1>
+      </div>
+      <div class="controls">
+        <button id="analyzeAll">Check All</button>
+        <button class="btn secondary" id="resetFlags">Reset Flags</button>
+      </div>
+    </header>
+
+    <div class="panel">
+      <div class="config">
+        <div style="flex:1">
+          <label class="small">Malicious Key Words (You can Edit)</label>
+          <textarea id="forbiddenWords">scam,fraude,malware,phishing,password,senha,crédito,credit card,número do cartão</textarea>
+        </div>
+      </div>
+
+      <div class="reviews" id="reviewsContainer"></div>
+
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

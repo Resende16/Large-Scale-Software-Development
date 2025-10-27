@@ -1,0 +1,136 @@
+
+// Some Reviews Examples:
+
+const sampleReviews = [
+  {id:1,user:'João',text:'Produto excelente, chegou rápido. Recomendo!',date:'2025-10-01'},
+  {id:2,user:'Ana',text:'Compre aqui: http://buycheap.example.com clique agora comprar!!!',date:'2025-09-25'},
+  {id:3,user:'SpamBot',text:'BUY NOW BUY NOW BUY NOW!!! http://spam.link',date:'2025-10-24'},
+  {id:4,user:'Carlos',text:'CUIDADO este vendedor é scam, pediram a minha password e o número do cartão',date:'2025-07-14'},
+  {id:5,user:'Marta',text:'Não gostei. Defeito. Mas o atendimento foi ok.',date:'2025-06-20'},
+  {id:6,user:'Luís',text:'Visite http://phish.example.com para ganhar prémios. phishing link',date:'2025-09-30'},
+];
+
+// Render Functions:
+
+const container = document.getElementById('reviewsContainer');
+function renderReviews(reviews){
+  container.innerHTML = '';
+  reviews.forEach(r => {
+    const el = document.createElement('div');
+    el.className='review';
+    el.dataset.id = r.id;
+    el.innerHTML = `
+      <div class="avatar">${(r.user||'?').charAt(0).toUpperCase()}</div>
+      <div class="content">
+        <div class="meta"><strong>${escapeHtml(r.user)}</strong><span>•</span><span>${r.date}</span></div>
+        <div class="text">${escapeHtml(r.text)}</div>
+        <div class="flags" id="flags-${r.id}"></div>
+      </div>
+      <div class="admin-actions">
+        <button class="danger" data-action="remove" data-id="${r.id}">Remove</button>
+        <button class="btn secondary" data-action="review" data-id="${r.id}">See More</button>
+      </div>
+    `;
+    container.appendChild(el);
+  });
+}
+
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Detection Flags:
+
+function detectLocalFlags(reviewText, forbiddenList){
+  const text = reviewText.toLowerCase();
+  const flags = {spam:false,malicious:false, reasons:[]};
+
+  for(const word of forbiddenList){
+    const w = word.trim().toLowerCase();
+    if(!w) continue;
+    if(text.includes(w)){
+      flags.malicious = true;
+      flags.reasons.push(`Stop Word: "${w}"`);
+    }
+  }
+
+  const links = (text.match(/https?:\/\//g) || []).length;
+  if(links >= 2){ flags.spam = true; flags.reasons.push('Múltiple links'); }
+
+  const tokens = text.split(/\s+/);
+  const counts = {};
+  tokens.forEach(t=>counts[t]=(counts[t]||0)+1);
+  for(const [t,c] of Object.entries(counts))
+    if(c >= 4 && t.length>1){ flags.spam = true; flags.reasons.push('Excessive Repetition: "'+t+'"'); break; }
+
+  const ctaList = ['buy now','click here','compre','clique','clique aqui','ganhe prémios','free','promo'];
+  for(const cta of ctaList)
+    if(text.includes(cta)){ flags.spam = true; flags.reasons.push('Suspicioius Content: '+cta); }
+
+  if(text.length < 40 && links >=1){ flags.spam = true; flags.reasons.push('Very Short + link'); }
+
+  return flags;
+}
+
+// Check Reviews Function
+
+async function analyzeReview(review){
+  const forbidden = document.getElementById('forbiddenWords').value.split(',').map(s=>s.trim()).filter(Boolean);
+  const local = detectLocalFlags(review.text, forbidden);
+
+  const result = {id:review.id, local, ai:null, final:{spam:local.spam,malicious:local.malicious}, reasons: [...local.reasons] };
+
+  const flagsEl = document.getElementById('flags-'+review.id);
+  flagsEl.innerHTML='';
+  if(result.final.spam) flagsEl.appendChild(badge('spam','Spam'));
+  if(result.final.malicious) flagsEl.appendChild(badge('malicious','Malicious'));
+  if(!result.final.spam && !result.final.malicious) flagsEl.appendChild(badge('safe','Safe'));
+
+  if(result.reasons.length) flagsEl.title = result.reasons.join(' • ');
+  return result;
+}
+
+function badge(type,label){
+  const b = document.createElement('div');
+  b.className='flag '+(type==='spam'?'spam':type==='malicious'?'malicious':'safe');
+  b.textContent=label;
+  return b;
+}
+
+
+// Console Alert when Done:
+
+async function analyzeAll(){
+  const res = [];
+  for(const r of reviewsData){
+    const out = await analyzeReview(r);
+    res.push(out);
+  }
+  console.log('Analysis Completed',res);
+  alert('Analysis Completed');
+}
+
+let reviewsData = [...sampleReviews];
+renderReviews(reviewsData);
+
+document.getElementById('analyzeAll').addEventListener('click', analyzeAll);
+document.getElementById('resetFlags').addEventListener('click', ()=>{ renderReviews(reviewsData); });
+
+container.addEventListener('click', async (ev)=>{
+  const btn = ev.target.closest('button');
+  if(!btn) return;
+  const action = btn.dataset.action;
+  const id = Number(btn.dataset.id);
+  if(action==='remove'){
+    if(!confirm('Remove review ID '+id+'? (simulates admin action)')) return;
+    reviewsData = reviewsData.filter(r=>r.id!==id);
+    renderReviews(reviewsData);
+    console.log('Admin removed review',id);
+  }
+  if(action==='review'){
+    const rev = reviewsData.find(r=>r.id===id);
+    if(!rev) return; 
+    const out = await analyzeReview(rev);
+    alert('Details flags:\\n' + JSON.stringify(out, null, 2));
+  }
+});
