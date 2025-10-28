@@ -1,26 +1,94 @@
-
 // Some Reviews Examples:
+const JUMPSELLER_LOGIN = '';
+const JUMPSELLER_AUTH_TOKEN = '';
+// for use with docker and nginx, replace JUMPSELLER_BASE with  '/jumpseller/v1/'
+const JUMPSELLER_BASE = 'https://api.jumpseller.com/v1' // 'https://api.jumpseller.com/v1'; '/jumpseller/v1/' //
 
 const sampleReviews = [
-  {id:1,user:'João',text:'Produto excelente, chegou rápido. Recomendo!',date:'2025-10-01'},
-  {id:2,user:'Ana',text:'Compre aqui: http://buycheap.example.com clique agora comprar!!!',date:'2025-09-25'},
-  {id:3,user:'SpamBot',text:'BUY NOW BUY NOW BUY NOW!!! http://spam.link',date:'2025-10-24'},
-  {id:4,user:'Carlos',text:'CUIDADO este vendedor é scam, pediram a minha password e o número do cartão',date:'2025-07-14'},
-  {id:5,user:'Marta',text:'Não gostei. Defeito. Mas o atendimento foi ok.',date:'2025-06-20'},
-  {id:6,user:'Luís',text:'Visite http://phish.example.com para ganhar prémios. phishing link',date:'2025-09-30'},
+    {id: 1, user: 'João', text: 'Produto excelente, chegou rápido. Recomendo!', date: '2025-10-01'},
+    {id: 2, user: 'Ana', text: 'Compre aqui: http://buycheap.example.com clique agora comprar!!!', date: '2025-09-25'},
+    {id: 3, user: 'SpamBot', text: 'BUY NOW BUY NOW BUY NOW!!! http://spam.link', date: '2025-10-24'},
+    {
+        id: 4,
+        user: 'Carlos',
+        text: 'CUIDADO este vendedor é scam, pediram a minha password e o número do cartão',
+        date: '2025-07-14'
+    },
+    {id: 5, user: 'Marta', text: 'Não gostei. Defeito. Mas o atendimento foi ok.', date: '2025-06-20'},
+    {
+        id: 6,
+        user: 'Luís',
+        text: 'Visite http://phish.example.com para ganhar prémios. phishing link',
+        date: '2025-09-30'
+    },
 ];
+
+async function fetchSampleReviews() {
+    return new Promise(resolve => {
+        setTimeout(() => resolve(sampleReviews), 500);
+    });
+}
+
+// get reviews from Jumpseller API (https://api.jumpseller.com/v1/products/reviews.json)
+let reviewsData = [];
+
+async function fetchReviewsFromJumpseller() {
+    if (!JUMPSELLER_LOGIN) {
+        console.warn('jumpseller credentials not defined - using sample reviews');
+        reviewsData = await fetchSampleReviews();
+        renderReviews(reviewsData);
+        return reviewsData;
+    }
+
+    try {
+        const res = await fetch(`${JUMPSELLER_BASE}/products/reviews.json?` + new URLSearchParams({
+            login: JUMPSELLER_LOGIN,
+            authtoken: JUMPSELLER_AUTH_TOKEN
+        }).toString(), {
+            headers: {
+                'Accept': 'application/json'
+            }
+        });
+        res.headers.forEach(
+            h => console.log(h)
+        )
+        if (!res.ok) throw new Error(`HTTP  ${res.headers.get("Authorization")} ${res.status} ${res.statusText}`);
+        const payload = await res.json();
+        console.log(payload)
+        // O endpoint pode devolver uma lista direta ou um object com chave; normaliza para array
+        const list = Array.isArray(payload) ? payload : (payload.reviews || []);
+
+        // Mapeia os campos da API para o formato usado pela UI
+        reviewsData = list.map(r => ({
+            id: r.id || r.review_id || Math.floor(Math.random() * 1e9),
+            user: r.customer_name || r.user || r.author || 'Anónimo',
+            text: r.comment || r.body || r.text || '',
+            date: (r.created_at || r.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10)
+        }));
+
+        renderReviews(reviewsData);
+        return reviewsData;
+    } catch (err) {
+        console.error('Erro ao obter reviews da Jumpseller:', err);
+        // fallback para os exemplos locais
+        reviewsData = await fetchSampleReviews();
+        renderReviews(reviewsData);
+        return reviewsData;
+    }
+}
 
 // Render Functions:
 
 const container = document.getElementById('reviewsContainer');
-function renderReviews(reviews){
-  container.innerHTML = '';
-  reviews.forEach(r => {
-    const el = document.createElement('div');
-    el.className='review';
-    el.dataset.id = r.id;
-    el.innerHTML = `
-      <div class="avatar">${(r.user||'?').charAt(0).toUpperCase()}</div>
+
+function renderReviews(reviews) {
+    container.innerHTML = '';
+    reviews.forEach(r => {
+        const el = document.createElement('div');
+        el.className = 'review';
+        el.dataset.id = r.id;
+        el.innerHTML = `
+      <div class="avatar">${(r.user || '?').charAt(0).toUpperCase()}</div>
       <div class="content">
         <div class="meta"><strong>${escapeHtml(r.user)}</strong><span>•</span><span>${r.date}</span></div>
         <div class="text">${escapeHtml(r.text)}</div>
@@ -31,106 +99,131 @@ function renderReviews(reviews){
         <button class="btn secondary" data-action="review" data-id="${r.id}">See More</button>
       </div>
     `;
-    container.appendChild(el);
-  });
+        container.appendChild(el);
+    });
 }
 
-function escapeHtml(s){
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 // Detection Flags:
 
-function detectLocalFlags(reviewText, forbiddenList){
-  const text = reviewText.toLowerCase();
-  const flags = {spam:false,malicious:false, reasons:[]};
+function detectLocalFlags(reviewText, forbiddenList) {
+    const text = reviewText.toLowerCase();
+    const flags = {spam: false, malicious: false, reasons: []};
 
-  for(const word of forbiddenList){
-    const w = word.trim().toLowerCase();
-    if(!w) continue;
-    if(text.includes(w)){
-      flags.malicious = true;
-      flags.reasons.push(`Stop Word: "${w}"`);
+    for (const word of forbiddenList) {
+        const w = word.trim().toLowerCase();
+        if (!w) continue;
+        if (text.includes(w)) {
+            flags.malicious = true;
+            flags.reasons.push(`Stop Word: "${w}"`);
+        }
     }
-  }
 
-  const links = (text.match(/https?:\/\//g) || []).length;
-  if(links >= 2){ flags.spam = true; flags.reasons.push('Múltiple links'); }
+    const links = (text.match(/https?:\/\//g) || []).length;
+    if (links >= 2) {
+        flags.spam = true;
+        flags.reasons.push('Múltiple links');
+    }
 
-  const tokens = text.split(/\s+/);
-  const counts = {};
-  tokens.forEach(t=>counts[t]=(counts[t]||0)+1);
-  for(const [t,c] of Object.entries(counts))
-    if(c >= 4 && t.length>1){ flags.spam = true; flags.reasons.push('Excessive Repetition: "'+t+'"'); break; }
+    const tokens = text.split(/\s+/);
+    const counts = {};
+    tokens.forEach(t => counts[t] = (counts[t] || 0) + 1);
+    for (const [t, c] of Object.entries(counts))
+        if (c >= 4 && t.length > 1) {
+            flags.spam = true;
+            flags.reasons.push('Excessive Repetition: "' + t + '"');
+            break;
+        }
 
-  const ctaList = ['buy now','click here','compre','clique','clique aqui','ganhe prémios','free','promo'];
-  for(const cta of ctaList)
-    if(text.includes(cta)){ flags.spam = true; flags.reasons.push('Suspicioius Content: '+cta); }
+    const ctaList = ['buy now', 'click here', 'compre', 'clique', 'clique aqui', 'ganhe prémios', 'free', 'promo'];
+    for (const cta of ctaList)
+        if (text.includes(cta)) {
+            flags.spam = true;
+            flags.reasons.push('Suspicioius Content: ' + cta);
+        }
 
-  if(text.length < 40 && links >=1){ flags.spam = true; flags.reasons.push('Very Short + link'); }
+    if (text.length < 40 && links >= 1) {
+        flags.spam = true;
+        flags.reasons.push('Very Short + link');
+    }
 
-  return flags;
+    return flags;
 }
 
 // Check Reviews Function
 
-async function analyzeReview(review){
-  const forbidden = document.getElementById('forbiddenWords').value.split(',').map(s=>s.trim()).filter(Boolean);
-  const local = detectLocalFlags(review.text, forbidden);
+async function analyzeReview(review) {
+    const forbidden = document.getElementById('forbiddenWords').value.split(',').map(s => s.trim()).filter(Boolean);
+    const local = detectLocalFlags(review.text, forbidden);
 
-  const result = {id:review.id, local, ai:null, final:{spam:local.spam,malicious:local.malicious}, reasons: [...local.reasons] };
+    const result = {
+        id: review.id,
+        local,
+        ai: null,
+        final: {spam: local.spam, malicious: local.malicious},
+        reasons: [...local.reasons]
+    };
 
-  const flagsEl = document.getElementById('flags-'+review.id);
-  flagsEl.innerHTML='';
-  if(result.final.spam) flagsEl.appendChild(badge('spam','Spam'));
-  if(result.final.malicious) flagsEl.appendChild(badge('malicious','Malicious'));
-  if(!result.final.spam && !result.final.malicious) flagsEl.appendChild(badge('safe','Safe'));
+    const flagsEl = document.getElementById('flags-' + review.id);
+    flagsEl.innerHTML = '';
+    if (result.final.spam) flagsEl.appendChild(badge('spam', 'Spam'));
+    if (result.final.malicious) flagsEl.appendChild(badge('malicious', 'Malicious'));
+    if (!result.final.spam && !result.final.malicious) flagsEl.appendChild(badge('safe', 'Safe'));
 
-  if(result.reasons.length) flagsEl.title = result.reasons.join(' • ');
-  return result;
+    if (result.reasons.length) flagsEl.title = result.reasons.join(' • ');
+    return result;
 }
 
-function badge(type,label){
-  const b = document.createElement('div');
-  b.className='flag '+(type==='spam'?'spam':type==='malicious'?'malicious':'safe');
-  b.textContent=label;
-  return b;
+function badge(type, label) {
+    const b = document.createElement('div');
+    b.className = 'flag ' + (type === 'spam' ? 'spam' : type === 'malicious' ? 'malicious' : 'safe');
+    b.textContent = label;
+    return b;
 }
 
 
 // Console Alert when Done:
 
-async function analyzeAll(){
-  const res = [];
-  for(const r of reviewsData){
-    const out = await analyzeReview(r);
-    res.push(out);
-  }
-  console.log('Analysis Completed',res);
-  alert('Analysis Completed');
+async function analyzeAll() {
+    const res = [];
+    for (const r of reviewsData) {
+        const out = await analyzeReview(r);
+        res.push(out);
+    }
+    console.log('Analysis Completed', res);
+    alert('Analysis Completed');
 }
 
-let reviewsData = [...sampleReviews];
-renderReviews(reviewsData);
+fetchReviewsFromJumpseller().then(data => {
+    reviewsData = data;
+    renderReviews(reviewsData);
+});
+
+//renderReviews(reviewsData);
 
 document.getElementById('analyzeAll').addEventListener('click', analyzeAll);
-document.getElementById('resetFlags').addEventListener('click', ()=>{ renderReviews(reviewsData); });
-
-container.addEventListener('click', async (ev)=>{
-  const btn = ev.target.closest('button');
-  if(!btn) return;
-  const action = btn.dataset.action;
-  const id = Number(btn.dataset.id);
-  if(action==='remove'){
-    if(!confirm('Remove review ID '+id+'? (simulates admin action)')) return;
-    reviewsData = reviewsData.filter(r=>r.id!==id);
+document.getElementById('resetFlags').addEventListener('click', () => {
     renderReviews(reviewsData);
-    console.log('Admin removed review',id);
-  }
-  if(action==='review'){
-    const rev = reviewsData.find(r=>r.id===id);
-    if(!rev) return; 
-    const out = await analyzeReview(rev);
-    alert('Details flags:\\n' + JSON.stringify(out, null, 2));
-  }
+});
+
+container.addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const id = Number(btn.dataset.id);
+    if (action === 'remove') {
+        if (!confirm('Remove review ID ' + id + '? (simulates admin action)')) return;
+        reviewsData = reviewsData.filter(r => r.id !== id);
+        renderReviews(reviewsData);
+        console.log('Admin removed review', id);
+    }
+    if (action === 'review') {
+        const rev = reviewsData.find(r => r.id === id);
+        if (!rev) return;
+        const out = await analyzeReview(rev);
+        alert('Details flags:\\n' + JSON.stringify(out, null, 2));
+    }
 });
