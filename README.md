@@ -16,3 +16,8 @@ It was built as a front-end demonstration using **HTML**, **CSS**, and **JavaScr
   - Orange -> **Malicious**  
   - Green -> **Safe**
 - Simple admin actions: *View details* or *Remove review*.  
+
+## Docker Setup
+   ```bash
+   docker-compose up --build
+   ```

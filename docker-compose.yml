@@ -1,0 +1,15 @@
+services:
+  app:
+    build:
+      context: ./src
+      dockerfile: Dockerfile
+    image: review-mod:latest
+    container_name: review-mod
+    ports:
+      - "80:80"
+    volumes:
+      - ./app:/app
+    working_dir: /app
+#    environment:
+#      PORT: "80"
+    restart: unless-stopped
