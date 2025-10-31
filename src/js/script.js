@@ -4,6 +4,24 @@ const JUMPSELLER_AUTH_TOKEN = '';
 // for use with docker and nginx, replace JUMPSELLER_BASE with  '/jumpseller/v1/'
 const JUMPSELLER_BASE = 'https://api.jumpseller.com/v1' // 'https://api.jumpseller.com/v1'; '/jumpseller/v1/' //
 
+// Review structure
+// [
+//     {
+//         "review": {
+//             "id": 0,                  
+//             "status": "unread",        
+//             "rating": 1,
+//             "review": "string",
+//             "date": "string",
+//             "product_id": 0,
+//             "product_name": "string",
+//             "order_id": 0,
+//             "customer_email": "user@example.com"
+//             }
+//     }   
+// ]
+
+
 const sampleReviews = [
     {id: 1, user: 'João', text: 'Produto excelente, chegou rápido. Recomendo!', date: '2025-10-01'},
     {id: 2, user: 'Ana', text: 'Compre aqui: http://buycheap.example.com clique agora comprar!!!', date: '2025-09-25'},
