@@ -114,7 +114,7 @@ function renderReviews(reviews) {
       </div>
       <div class="admin-actions">
         <button class="danger" data-action="remove" data-id="${r.id}">Remove</button>
-        <button class="btn secondary" data-action="review" data-id="${r.id}">See More</button>
+        <button class="btn secondary" data-action="review" data-id="${r.id}">Verify</button>
       </div>
     `;
         container.appendChild(el);
@@ -160,7 +160,7 @@ function detectLocalFlags(reviewText, forbiddenList) {
     for (const cta of ctaList)
         if (text.includes(cta)) {
             flags.spam = true;
-            flags.reasons.push('Suspicioius Content: ' + cta);
+            flags.reasons.push('Suspicious Content: ' + cta);
         }
 
     if (text.length < 40 && links >= 1) {
@@ -243,7 +243,23 @@ container.addEventListener('click', async (ev) => {
         const rev = reviewsData.find(r => r.id === id);
         if (!rev) return;
         const out = await analyzeReview(rev);
-        alert('Details flags:\\n' + JSON.stringify(out, null, 2));
+        let status = 'Safe';
+        if (out.final.spam && out.final.malicious) {
+            status = 'Spam & Malicious';
+        } else if (out.final.spam) {
+            status = 'Spam';
+        } else if (out.final.malicious) {
+            status = 'Malicious';
+        }
+
+        let message = `Status: ${status}`;
+        if (out.reasons.length > 0) {
+            message += `\n\nReasons:\n- ${out.reasons.join('\n- ')}`;
+        } else if (status === 'Safe') {
+            message += '\n\nNo issues were found.';
+        }
+        
+        alert(message);
     }
 });
 
