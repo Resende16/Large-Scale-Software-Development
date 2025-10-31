@@ -219,6 +219,7 @@ container.addEventListener('click', async (ev) => {
         reviewsData = reviewsData.filter(r => r.id !== id);
         renderReviews(reviewsData);
         console.log('Admin removed review', id);
+        notifySeller(id)    // Notify seller that review was flagged as spam
     }
     if (action === 'review') {
         const rev = reviewsData.find(r => r.id === id);
@@ -227,3 +228,11 @@ container.addEventListener('click', async (ev) => {
         alert('Details flags:\\n' + JSON.stringify(out, null, 2));
     }
 });
+
+
+function notifySeller(reviewId) {
+    // placeholder for notify seller function
+    console.log('Seller was notified that review ' + reviewId + ' was flagged as spam and removed.')
+    return
+}
+
