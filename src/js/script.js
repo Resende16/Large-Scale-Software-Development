@@ -1,9 +1,3 @@
-// Some Reviews Examples:
-const JUMPSELLER_LOGIN = '';
-const JUMPSELLER_AUTH_TOKEN = '';
-// for use with docker and nginx, replace JUMPSELLER_BASE with  '/jumpseller/v1/'
-const JUMPSELLER_BASE = 'https://api.jumpseller.com/v1' // 'https://api.jumpseller.com/v1'; '/jumpseller/v1/' //
-
 // Review structure
 // [
 //     {
@@ -51,30 +45,21 @@ async function fetchSampleReviews() {
 let reviewsData = [];
 
 async function fetchReviewsFromJumpseller() {
-    if (!JUMPSELLER_LOGIN) {
-        console.warn('jumpseller credentials not defined - using sample reviews');
-        reviewsData = await fetchSampleReviews();
-        renderReviews(reviewsData);
-        return reviewsData;
-    }
-
     try {
-        const res = await fetch(`${JUMPSELLER_BASE}/products/reviews.json?` + new URLSearchParams({
-            login: JUMPSELLER_LOGIN,
-            authtoken: JUMPSELLER_AUTH_TOKEN
-        }).toString(), {
+        const res = await fetch("reviews", {
             headers: {
-                'Accept': 'application/json'
+                "Accept": "application/json"
             }
         });
-        res.headers.forEach(
-            h => console.log(h)
-        )
-        if (!res.ok) throw new Error(`HTTP  ${res.headers.get("Authorization")} ${res.status} ${res.statusText}`);
+
+        // res.headers.forEach(
+        //     h => console.log(h)
+        // )
+
         const payload = await res.json();
-        console.log(payload)
+
         // O endpoint pode devolver uma lista direta ou um object com chave; normaliza para array
-        const list = Array.isArray(payload) ? payload : (payload.reviews || []);
+        let list = Array.isArray(payload) ? payload : (payload.reviews || []);
 
         // Mapeia os campos da API para o formato usado pela UI
         reviewsData = list.map(r => ({

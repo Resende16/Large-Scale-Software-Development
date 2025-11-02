@@ -5,7 +5,7 @@ import requests
 from requests.auth import HTTPBasicAuth
 
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder='src', static_url_path='')
 
 JUMPSELLER_API_LOGIN = os.getenv("JUMPSELLER_API_LOGIN")
 JUMPSELLER_API_TOKEN = os.getenv("JUMPSELLER_API_TOKEN")
@@ -14,6 +14,18 @@ API_URL = "https://api.jumpseller.com/v1/products/reviews.json"
 if not JUMPSELLER_API_LOGIN or not JUMPSELLER_API_TOKEN:
     raise RuntimeError("Defina as variáveis de ambiente JUMPSELLER_API_LOGIN e JUMPSELLER_API_TOKEN")
 
+
+
+@app.route("/", methods=["GET"])
+def index():
+    print("Serving index.html")
+    # Retorna `src/index.html`
+    try:
+        file = app.send_static_file('index.html')
+        return file
+    except Exception as e:
+        print(f"Error serving index.html: {e}")
+        abort(500)
 @app.route("/reviews", methods=["GET"])
 def reviews():
     params = request.args.to_dict()
