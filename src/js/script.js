@@ -61,6 +61,13 @@ async function fetchReviewsFromJumpseller() {
         // O endpoint pode devolver uma lista direta ou um object com chave; normaliza para array
         let list = Array.isArray(payload) ? payload : (payload.reviews || []);
 
+        if (list.length === 0) {
+            console.warn('Nenhuma review encontrada na API da Jumpseller. usando exemplos locais.');
+            reviewsData = await fetchSampleReviews();
+            renderReviews(reviewsData);
+            return reviewsData;
+        }
+
         // Mapeia os campos da API para o formato usado pela UI
         reviewsData = list.map(r => ({
             id: r.id || r.review_id || Math.floor(Math.random() * 1e9),
@@ -69,15 +76,13 @@ async function fetchReviewsFromJumpseller() {
             date: (r.created_at || r.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10)
         }));
 
-        renderReviews(reviewsData);
-        return reviewsData;
     } catch (err) {
         console.error('Erro ao obter reviews da Jumpseller:', err);
         // fallback para os exemplos locais
         reviewsData = await fetchSampleReviews();
-        renderReviews(reviewsData);
-        return reviewsData;
     }
+    renderReviews(reviewsData);
+    return reviewsData;
 }
 
 // Render Functions:
