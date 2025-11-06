@@ -28,6 +28,9 @@ def index():
 
 @app.route("/reviews", methods=["GET"])
 def reviews():
+    if os.getenv("GET_REVIEWS_DISABLED") == "true":
+        return jsonify({"error": "Obtaining reviews is disabled"}), 403
+
     params = request.args.to_dict()
     try:
         resp = requests.get(API_URL, params=params, auth=HTTPBasicAuth(JUMPSELLER_API_LOGIN, JUMPSELLER_API_TOKEN),
@@ -39,12 +42,14 @@ def reviews():
         data = []
         # Extract only relevant fields from each review.
         for review in resp.json():
-            data.append({
-                "id": review["review"]["id"],
-                "user": review["review"]["customer_email"],
-                "text": review["review"]["review"],
-                "date": review["review"]["date"]
-            })
+            # Only include unread reviews
+            if review["review"]["status"] == "unread":
+                data.append({
+                    "id": review["review"]["id"],
+                    "user": review["review"]["customer_email"],
+                    "text": review["review"]["review"],
+                    "date": review["review"]["date"]
+                })
 
     except ValueError:
         return jsonify(
