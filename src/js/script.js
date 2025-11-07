@@ -62,13 +62,12 @@ async function fetchReviewsFromJumpseller() {
         let list = Array.isArray(payload) ? payload : (payload.reviews || []);
 
         if (list.length === 0) {
-            console.warn('Nenhuma review encontrada na API da Jumpseller. usando exemplos locais.');
+            console.warn('Nenhuma review encontrada na API da Jumpseller. usar exemplos locais.');
             reviewsData = await fetchSampleReviews();
             renderReviews(reviewsData);
             return reviewsData;
         }
 
-        // Mapeia os campos da API para o formato usado pela UI
         reviewsData = list.map(r => ({
             id: r.id || r.review_id || Math.floor(Math.random() * 1e9),
             user: r.customer_name || r.user || r.author || 'Anónimo',
@@ -164,25 +163,64 @@ function detectLocalFlags(reviewText, forbiddenList) {
 // Check Reviews Function
 
 async function analyzeReview(review) {
-    const forbidden = document.getElementById('forbiddenWords').value.split(',').map(s => s.trim()).filter(Boolean);
-    const local = detectLocalFlags(review.text, forbidden);
+  const forbidden = document.getElementById('forbiddenWords').value
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
 
-    const result = {
-        id: review.id,
-        local,
-        ai: null,
-        final: {spam: local.spam, malicious: local.malicious},
-        reasons: [...local.reasons]
-    };
+  const local = detectLocalFlags(review.text, forbidden);
 
+  // Chama AI no backend
+  let ai = { label: 'unknown', score: 0 };
+  try {
+    const resp = await fetch('/ai/moderate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: review.id, text: review.text, local })
+    });
+    const data = await resp.json();
+    ai = data.ai || ai;
+
+    const decision = data.decision?.final || 'safe';
     const flagsEl = document.getElementById('flags-' + review.id);
     flagsEl.innerHTML = '';
-    if (result.final.spam) flagsEl.appendChild(badge('spam', 'Spam'));
-    if (result.final.malicious) flagsEl.appendChild(badge('malicious', 'Malicious'));
-    if (!result.final.spam && !result.final.malicious) flagsEl.appendChild(badge('safe', 'Safe'));
 
-    if (result.reasons.length) flagsEl.title = result.reasons.join(' • ');
-    return result;
+    if (decision === 'auto_delete') {
+      // Remove imediatamente da UI
+      const card = document.querySelector(`.review[data-id="${review.id}"]`);
+      if (card) card.remove();
+      reviewsData = reviewsData.filter(r => r.id !== review.id);
+      console.log('[AUTO-DELETE]', review.id, ai);
+        return { id: review.id, local, ai, final: { spam: true, malicious: true }, reasons: [...local.reasons, 'AI: auto_delete'] };
+    }
+
+    const final = { spam: local.spam, malicious: local.malicious };
+    const reasons = [...local.reasons];
+
+    if (decision === 'flag') {
+      if (!final.spam && !final.malicious) final.spam = true; 
+      reasons.push(`AI: flagged (score=${(ai.score||0).toFixed(2)})`);
+    } else {
+      reasons.push(`AI: safe (score=${(ai.score||0).toFixed(2)})`);
+    }
+
+    if (final.spam) flagsEl.appendChild(badge('spam', 'Spam'));
+    if (final.malicious) flagsEl.appendChild(badge('malicious', 'Malicious'));
+    if (!final.spam && !final.malicious) flagsEl.appendChild(badge('safe', 'Safe'));
+
+    if (reasons.length) flagsEl.title = reasons.join(' • ');
+    return { id: review.id, local, ai, final, reasons };
+
+  } catch (e) {
+    console.error('AI moderation error', e);
+    const flagsEl = document.getElementById('flags-' + review.id);
+    flagsEl.innerHTML = '';
+    if (local.spam) flagsEl.appendChild(badge('spam', 'Spam'));
+    if (local.malicious) flagsEl.appendChild(badge('malicious', 'Malicious'));
+    if (!local.spam && !local.malicious) flagsEl.appendChild(badge('safe', 'Safe'));
+    if (local.reasons.length) flagsEl.title = local.reasons.join(' • ');
+    return { id: review.id, local, ai, final: { spam: local.spam, malicious: local.malicious }, reasons: local.reasons };
+  }
 }
 
 function badge(type, label) {
@@ -192,8 +230,17 @@ function badge(type, label) {
     return b;
 }
 
-
-// Console Alert when Done:
+async function checkAllSequential(reviews, delayMs = 250) {
+  for (const r of reviews.slice()) {
+    try {
+      await analyzeReview(r); 
+    } catch (e) {
+      console.error('analyzeReview error', e);
+    }
+    await new Promise(res => setTimeout(res, delayMs));
+  }
+  alert('Analysis completed');
+}
 
 async function analyzeAll() {
     const res = [];
@@ -210,9 +257,11 @@ fetchReviewsFromJumpseller().then(data => {
     renderReviews(reviewsData);
 });
 
-//renderReviews(reviewsData);
 
-document.getElementById('analyzeAll').addEventListener('click', analyzeAll);
+document.getElementById('analyzeAll').addEventListener('click', async () => {
+  const delay = 250; 
+  await checkAllSequential(reviewsData, delay);
+});
 document.getElementById('resetFlags').addEventListener('click', () => {
     renderReviews(reviewsData);
 });
@@ -227,7 +276,7 @@ container.addEventListener('click', async (ev) => {
         reviewsData = reviewsData.filter(r => r.id !== id);
         renderReviews(reviewsData);
         console.log('Admin removed review', id);
-        notifySeller(id)    // Notify seller that review was flagged as spam
+        notifySeller(id)    
     }
     if (action === 'review') {
         const rev = reviewsData.find(r => r.id === id);
@@ -255,7 +304,6 @@ container.addEventListener('click', async (ev) => {
 
 
 function notifySeller(reviewId) {
-    // placeholder for notify seller function
     console.log('Seller was notified that review ' + reviewId + ' was flagged as spam and removed.')
     return
 }
