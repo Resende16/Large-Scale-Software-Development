@@ -1,6 +1,4 @@
-#!/bin/sh
-'''exec' "/mnt/c/Users/franc/OneDrive/Ambiente de Trabalho/DS/.venv/bin/python3" "$0" "$@"
-' '''
+#!/home/tiagoftorres/Desktop/MEIC07T3/.venv/bin/python3
 # -*- coding: utf-8 -*-
 import re
 import sys
