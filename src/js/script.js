@@ -17,23 +17,18 @@
 
 
 const sampleReviews = [
-    {id: 1, user: 'João', text: 'Produto excelente, chegou rápido. Recomendo!', date: '2025-10-01'},
-    {id: 2, user: 'Ana', text: 'Compre aqui: http://buycheap.example.com clique agora comprar!!!', date: '2025-09-25'},
-    {id: 3, user: 'SpamBot', text: 'BUY NOW BUY NOW BUY NOW!!! http://spam.link', date: '2025-10-24'},
-    {
-        id: 4,
-        user: 'Carlos',
-        text: 'CUIDADO este vendedor é scam, pediram a minha password e o número do cartão',
-        date: '2025-07-14'
-    },
-    {id: 5, user: 'Marta', text: 'Não gostei. Defeito. Mas o atendimento foi ok.', date: '2025-06-20'},
-    {
-        id: 6,
-        user: 'Luís',
-        text: 'Visite http://phish.example.com para ganhar prémios. phishing link',
-        date: '2025-09-30'
-    },
+  { id: 1, user: 'João', text: 'Produto excelente e entrega rápida. 5 estrelas!', date: '2025-10-01' },
+  { id: 2, user: 'Ana', text: 'Compre agora em http://promo.fake-site.com e ganhe prémios incríveis!', date: '2025-09-25' },
+  { id: 3, user: 'Carlos', text: 'Este site é scam! Pediram-me o cartão de crédito.', date: '2025-08-14' },
+  { id: 4, user: 'Marta', text: 'Não gostei muito do produto mas o atendimento foi bom.', date: '2025-07-05' },
+  { id: 5, user: 'Pedro', text: 'Oferta limitada! Clique aqui para ganhar dinheiro!', date: '2025-09-20' },
+  { id: 6, user: 'Sofia', text: 'Excelente relação qualidade/preço.', date: '2025-09-15' },
+  { id: 7, user: 'Luís', text: 'BUY NOW BUY NOW http://spam.link', date: '2025-09-28' },
+  { id: 8, user: 'Rita', text: 'Adorei o produto. Voltarei a comprar.', date: '2025-10-04' },
+  { id: 9, user: 'Miguel', text: 'Produto falso! phishing site!', date: '2025-07-21' },
+  { id: 10, user: 'Beatriz', text: 'Entrega rápida, embalagem perfeita!', date: '2025-09-30' }
 ];
+
 
 async function fetchSampleReviews() {
     return new Promise(resolve => {

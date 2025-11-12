@@ -1,223 +1,164 @@
 import os
-from flask import Flask, request, jsonify, abort
-import requests
+import re
 import time
 import random
+import requests
+from flask import Flask, jsonify, request, send_from_directory
 from requests.auth import HTTPBasicAuth
-import json
-from typing import Dict
 
-AI_MOCK = os.getenv("AI_MOCK", "false").lower() == "true"
 
-app = Flask(__name__, static_folder='src', static_url_path='')
+app = Flask(__name__, static_folder="src", static_url_path="/")
+
+AI_PROVIDER = os.getenv("AI_PROVIDER", "spacy").lower()  # "openai" | "spacy" | "sklearn"
+
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+OPENAI_MODEL = os.getenv("OPENAI_MODEL", "omni-moderation-latest")
+AI_API_URL = os.getenv("AI_API_URL", "https://api.openai.com/v1/moderations")
 
 JUMPSELLER_API_LOGIN = os.getenv("JUMPSELLER_API_LOGIN")
 JUMPSELLER_API_TOKEN = os.getenv("JUMPSELLER_API_TOKEN")
 API_URL = "https://api.jumpseller.com/v1/products/reviews.json"
 
-if not JUMPSELLER_API_LOGIN or not JUMPSELLER_API_TOKEN:
-    print("[WARNING] Sem credenciais Jumpseller: /reviews pode falhar;")
-
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")  
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "omni-moderation-latest")  
-AI_API_URL = os.getenv("AI_API_URL", "https://api.openai.com/v1/moderations")
-
-AUTO_DELETE_ENABLED = os.getenv("AUTO_DELETE_ENABLED", "false").lower() == "true"
-THRESHOLD_DELETE = float(os.getenv("THRESHOLD_DELETE", "0.85"))
+THRESHOLD_DELETE = float(os.getenv("THRESHOLD_DELETE", "0.65"))
 THRESHOLD_FLAG = float(os.getenv("THRESHOLD_FLAG", "0.55"))
 
-# Retry/backoff config
-MAX_ATTEMPTS = int(os.getenv("AI_MAX_ATTEMPTS", "5"))
-BASE_BACKOFF = float(os.getenv("AI_BASE_BACKOFF", "0.5"))
 
-
-@app.route("/", methods=["GET"])
+@app.route("/")
 def index():
-    print("Serving index.html")
-    
-    try:
-        file = app.send_static_file('index.html')
-        return file
-    except Exception as e:
-        print(f"Error serving index.html: {e}")
-        abort(500)
+    return send_from_directory(app.static_folder, "index.html")
 
 
 @app.route("/reviews", methods=["GET"])
-def reviews():
-    if os.getenv("GET_REVIEWS_DISABLED") == "true":
-        return jsonify([]), 200
-
+def get_reviews():
+    # fallback direto se não houver credenciais
     if not JUMPSELLER_API_LOGIN or not JUMPSELLER_API_TOKEN:
-        return jsonify([]), 200
-
-    params = request.args.to_dict()
+        return jsonify(sample_reviews()), 200
     try:
-        resp = requests.get(
-            API_URL,
-            params=params,
-            auth=HTTPBasicAuth(JUMPSELLER_API_LOGIN, JUMPSELLER_API_TOKEN),
-            timeout=10
-        )
-    except requests.RequestException as e:
-        print("[/reviews] request error:", e)
-        return jsonify([]), 200
-
-    if resp.status_code >= 400:
-        print("[/reviews] upstream status", resp.status_code, resp.text[:200])
-        return jsonify([]), 200
-
-    try:
-        upstream = resp.json()
-    except ValueError:
-        print("[/reviews] invalid JSON from upstream")
-        return jsonify([]), 200
-
-    out = []
-    try:
-        for item in upstream if isinstance(upstream, list) else (upstream.get("reviews") or []):
+        resp = requests.get(API_URL, auth=HTTPBasicAuth(JUMPSELLER_API_LOGIN, JUMPSELLER_API_TOKEN), timeout=10)
+        if resp.status_code != 200:
+            return jsonify(sample_reviews()), 200
+        data = resp.json()
+        reviews = []
+        for item in data if isinstance(data, list) else data.get("reviews", []):
             r = item.get("review", {})
-            if r.get("status") == "unread":
-                out.append({
-                    "id": r.get("id"),
-                    "user": r.get("customer_email") or "Anónimo",
-                    "text": r.get("review") or "",
-                    "date": (r.get("date") or "")[:10]
-                })
+            reviews.append({
+                "id": r.get("id", random.randint(1000, 9999)),
+                "user": r.get("customer_email", "Anónimo"),
+                "text": r.get("review", ""),
+                "date": (r.get("date") or "")[:10],
+            })
+        return jsonify(reviews), 200
     except Exception as e:
-        print("[/reviews] normalize error:", e)
-        return jsonify([]), 200
+        print("Erro /reviews:", e)
+        return jsonify(sample_reviews()), 200
 
-    return jsonify(out), 200
+
+def sample_reviews():
+    return [
+        {"id": 1, "user": "João", "text": "Excelente produto e entrega rápida. Recomendo!", "date": "2025-10-01"},
+        {"id": 2, "user": "Ana", "text": "Compre agora em http://cheapbuy.com e ganhe prémios!", "date": "2025-09-25"},
+        {"id": 3, "user": "Carlos", "text": "CUIDADO este site é scam! pediram o meu cartão!", "date": "2025-08-14"},
+        {"id": 4, "user": "Pedro", "text": "Ótimo serviço e atendimento impecável.", "date": "2025-09-10"},
+        {"id": 5, "user": "BotSpam", "text": "BUY NOW BUY NOW http://spam.link", "date": "2025-09-22"},
+        {"id": 6, "user": "Maria", "text": "Produto razoável, cumpre o que promete.", "date": "2025-07-30"},
+        {"id": 7, "user": "Sofia", "text": "Clique aqui para ganhar um iPhone grátis!", "date": "2025-09-12"},
+        {"id": 8, "user": "Miguel", "text": "Tudo certo, voltarei a comprar.", "date": "2025-10-04"},
+    ]
+
+
+def call_openai_moderation(text: str) -> dict:
+    if not OPENAI_API_KEY:
+        return {"label": "unknown", "score": 0.0, "raw": {"error": "no_key"}}
+    headers = {"Authorization": f"Bearer {OPENAI_API_KEY}", "Content-Type": "application/json"}
+    payload = {"model": OPENAI_MODEL, "input": text}
+    try:
+        r = requests.post(AI_API_URL, headers=headers, json=payload, timeout=10)
+        if r.status_code != 200:
+            return {"label": "unknown", "score": 0.0, "raw": {"error": r.text}}
+        data = r.json()
+        cat_scores = data.get("results", [{}])[0].get("category_scores", {})
+        score = max(cat_scores.values()) if cat_scores else 0.0
+        label = "malicious" if score >= THRESHOLD_FLAG else "safe"
+        return {"label": label, "score": score, "raw": data}
+    except Exception as e:
+        print("[OpenAI] Error:", e)
+        return {"label": "unknown", "score": 0.0, "raw": {"error": str(e)}}
+
+
+def call_spacy_moderation(text: str) -> dict:
+    import spacy
+    nlp = spacy.load("en_core_web_sm")
+    doc = nlp(text)
+    has_link = any(tok.like_url for tok in doc)
+    bad_kw = any(tok.text.lower() in ["phishing", "scam", "password", "buy", "click", "free", "promo"] for tok in doc)
+    spammy = len([t for t in doc if t.is_upper]) / (len(doc) + 1)
+    score = min(1.0, (0.4 if has_link else 0) + (0.3 if bad_kw else 0) + spammy)
+    label = "malicious" if score >= THRESHOLD_FLAG else "safe"
+    return {"label": label, "score": score, "raw": {"has_link": has_link, "bad_kw": bad_kw, "spammy": spammy}}
+
+
+def call_sklearn_moderation(text: str) -> dict:
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    from sklearn.naive_bayes import MultinomialNB
+
+    spam_examples = [
+        "buy now", "free money", "click here", "limited offer", "win a prize", "http://spam.link",
+        "get rich fast", "earn cash quickly", "visit site", "exclusive deal"
+    ]
+    ham_examples = [
+        "great product", "thank you for your review", "fast shipping", "good quality", "excellent service",
+        "very satisfied", "recommended", "works as expected", "arrived on time", "good packaging"
+    ]
+
+    X_train = spam_examples + ham_examples
+    y_train = [1] * len(spam_examples) + [0] * len(ham_examples)
+
+    vectorizer = TfidfVectorizer()
+    X_vec = vectorizer.fit_transform(X_train)
+    model = MultinomialNB().fit(X_vec, y_train)
+
+    X_test = vectorizer.transform([text])
+    spam_prob = model.predict_proba(X_test)[0][1]
+    has_link = "http" in text.lower()
+    bad_kw = any(k in text.lower() for k in ["phishing", "password", "credit card"])
+    score = min(1.0, spam_prob + (0.2 if has_link else 0) + (0.2 if bad_kw else 0))
+    label = "malicious" if score >= THRESHOLD_FLAG else "safe"
+    return {"label": label, "score": score, "raw": {"spam_prob": spam_prob, "has_link": has_link, "bad_kw": bad_kw}}
 
 
 def call_ai_moderation(text: str) -> dict:
-    if AI_MOCK:
-        import re
-        has_link = bool(re.search(r'https?://', text, re.I))
-        bad = any(w in text.lower() for w in ["phishing", "scam", "password", "credit card", "click here", "buy now"])
-        score = 0.9 if (has_link and bad) else (0.65 if has_link else 0.05)
-        label = "malicious" if score >= 0.55 else "safe"
-        return {"label": label, "score": score, "raw": {"mock": True}}
-
-    if not OPENAI_API_KEY:
-        return {"label": "unknown", "score": 0.0, "raw": {"reason": "no_api_key"}}
-
-    headers = {
-        "Authorization": f"Bearer {OPENAI_API_KEY}",
-        "Content-Type": "application/json"
-    }
-    payload = {"model": OPENAI_MODEL, "input": text}
-
-    attempt = 0
-    while attempt < MAX_ATTEMPTS:
-        try:
-            attempt += 1
-            r = requests.post(AI_API_URL, headers=headers, json=payload, timeout=10)
-            print(f"[AI] attempt={attempt} status={r.status_code}")
-            if r.status_code == 200:
-                data = r.json()
-                results = data.get("results") or []
-                if results:
-                    cat_scores = results[0].get("category_scores") or {}
-                    agg_score = max(cat_scores.values()) if cat_scores else 0.0
-                    label = "malicious" if agg_score >= 0.55 else "safe"
-                    return {"label": label, "score": float(agg_score), "raw": data}
-                else:
-                    return {"label": "unknown", "score": 0.0, "raw": data}
-
-            if r.status_code in (429, 503, 500):
-                retry_after = r.headers.get("Retry-After")
-                if retry_after:
-                    try:
-                        wait = float(retry_after)
-                    except:
-                        wait = BASE_BACKOFF * (2 ** (attempt - 1))
-                else:
-                    wait = BASE_BACKOFF * (2 ** (attempt - 1))
-                    wait = wait * (0.8 + random.random() * 0.4)  
-                print(f"[AI] throttled (status={r.status_code}), sleeping {wait:.2f}s (attempt {attempt})")
-                time.sleep(wait)
-                continue
-
-            if 400 <= r.status_code < 500:
-                print("[AI] client error", r.status_code, r.text[:500])
-                return {"label": "unknown", "score": 0.0, "raw": {"status": r.status_code, "text": r.text}}
-
-            print("[AI] server error", r.status_code, r.text[:500])
-            time.sleep(BASE_BACKOFF * (2 ** (attempt - 1)))
-            continue
-
-        except requests.RequestException as e:
-            print(f"[AI] request exception: {e} (attempt {attempt})")
-            time.sleep(BASE_BACKOFF * (2 ** (attempt - 1)))
-
-    print("[AI] exhausted attempts, falling back to mock/fallback")
-    import re
-    has_link = bool(re.search(r'https?://', text, re.I))
-    score = 0.7 if has_link else 0.05
-    label = "malicious" if score >= 0.55 else "safe"
-    return {"label": label, "score": score, "raw": {"error": "exhausted_attempts"}}
+    if AI_PROVIDER == "openai":
+        return call_openai_moderation(text)
+    elif AI_PROVIDER == "spacy":
+        return call_spacy_moderation(text)
+    elif AI_PROVIDER == "sklearn":
+        return call_sklearn_moderation(text)
+    else:
+        return {"label": "unknown", "score": 0.0, "raw": {"error": "invalid_provider"}}
 
 
-
-@app.route("/ai/ping", methods=["GET"])
-def ai_ping():
-    if AI_MOCK:
-        return jsonify({"ok": True, "mock": True})
-    if not OPENAI_API_KEY:
-        return jsonify({"ok": False, "error": "no_api_key"}), 400
-    try:
-        r = requests.post(AI_API_URL, headers={
-            "Authorization": f"Bearer {OPENAI_API_KEY}",
-            "Content-Type": "application/json"
-        }, json={"model": OPENAI_MODEL, "input": "ping"}, timeout=5)
-        return jsonify({"ok": r.status_code == 200, "status": r.status_code, "text": r.text[:500]})
-    except Exception as e:
-        return jsonify({"ok": False, "error": str(e)}), 500
-
-
-
-def decide_action(local: Dict, ai: Dict) -> Dict:
-
-    ai_score = ai.get("score", 0.0)
-    ai_label = ai.get("label", "unknown")
-
-    auto_delete = ai_score >= THRESHOLD_DELETE or (local.get("malicious") and ai_score >= THRESHOLD_FLAG)
-    if auto_delete:
-        return {"final": "auto_delete", "ai_score": ai_score, "ai_label": ai_label}
-
-    if ai_score >= THRESHOLD_FLAG or local.get("spam") or local.get("malicious"):
-        return {"final": "flag", "ai_score": ai_score, "ai_label": ai_label}
-
-    return {"final": "safe", "ai_score": ai_score, "ai_label": ai_label}
-
+def decide_action(ai: dict) -> dict:
+    score = ai.get("score", 0)
+    if score >= THRESHOLD_DELETE:
+        return {"final": "auto_delete", "ai_score": score}
+    elif score >= THRESHOLD_FLAG:
+        return {"final": "flag", "ai_score": score}
+    return {"final": "safe", "ai_score": score}
 
 @app.route("/ai/moderate", methods=["POST"])
 def ai_moderate():
-
-    body = request.get_json(force=True, silent=True) or {}
-    text = (body.get("text") or "").strip()
-    local = body.get("local") or {}
-
-    if not text:
-        return jsonify({"error": "Missing text"}), 400
-
+    data = request.get_json(force=True)
+    text = data.get("text", "")
     ai = call_ai_moderation(text)
-    decision = decide_action(local, ai)
+    decision = decide_action(ai)
+    return jsonify({"ai": ai, "decision": decision}), 200
 
-
-    if decision["final"] == "auto_delete" and AUTO_DELETE_ENABLED:
-        pass
-
-    return jsonify({
-        "id": body.get("id"),
-        "ai": ai,
-        "decision": decision
-    })
-
+@app.route("/ai/ping", methods=["GET"])
+def ai_ping():
+    return jsonify({"provider": AI_PROVIDER}), 200
 
 
 if __name__ == "__main__":
-    port = int(os.getenv("PORT", 5000))
-    app.run(host="0.0.0.0", port=port)
+    print(f"[INFO] Running with AI_PROVIDER={AI_PROVIDER}")
+    app.run(host="0.0.0.0", port=5000)
+

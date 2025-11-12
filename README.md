@@ -12,22 +12,33 @@ python3 -m venv .venv
 
 source .venv/bin/activate
 
-pip install Flask requests
+pip install flask requests scikit-learn spacy
+
+
 ```
 
-### Correr sem AI
+### Correr com ScikitLearn Model AI
 
 ```bash
-export GET_REVIEWS_DISABLED=true
-
-export AI_MOCK=true
+export AI_PROVIDER=sklearn
 
 python3 app.py
 ```
 
-### Correr com AI
+
+### Correr com Spacy AI
 
 ```bash
+export AI_PROVIDER=spacy
+
+python3 app.py
+```
+
+### Correr com Open AI
+
+```bash
+export AI_PROVIDER=openai
+
 export OPENAI_API_KEY="sk-Cada um cria a sua chave (mais safe)"; 
 
 export OPENAI_MODEL="omni-moderation-latest";
