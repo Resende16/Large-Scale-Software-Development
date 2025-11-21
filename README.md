@@ -76,6 +76,49 @@ If the AI score exceeds a defined threshold, the review is automatically deleted
 - JUMPSERVER_API_KEY: API key for Jumpseller integration.
 - JUMPSERVER_API_TOKEN: API token for Jumpseller integration.
 
+## Terraform Deployment on GCP
+
+### Build and tag the image:
+
+```bash
+docker build -t <your-username>/<repo>:<tag> .
+```
+
+### Push the image to Docker Hub:
+
+```bash
+docker login
+docker push <your-username>/<repo>:<tag>
+```
+
+### Configure Terraform
+
+Update `variables.tf` (set `docker_image`) then run. Note: `project_id` has no default and must be provided. The easiest way is to set it in `terraform.tfvars` (file already present) or pass it using `-var` / `TF_VAR_project_id`.
+
+Make sure you have the Google Cloud CLI (`gcloud`) and Terraform installed and authenticated/initialized for your project first.
+
+Example install hints:
+
+```bash
+# install gcloud (follow Google Cloud docs) and authenticate:
+# https://cloud.google.com/sdk/docs/install
+gcloud auth login
+
+# install terraform: https://learn.hashicorp.com/terraform/getting-started/install
+```
 
 
+Then set `terraform.tfvars` like:
 
+```hcl
+# terraform.tfvars
+project_id   = "your-gcp-project-id"
+docker_image = "your-username/your-repo:tag"
+```
+
+And run:
+
+````hcl
+terraform init
+terraform apply
+````
