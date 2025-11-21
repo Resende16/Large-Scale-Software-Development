@@ -22,6 +22,7 @@ API_URL = "https://api.jumpseller.com/v1/products/reviews.json"
 THRESHOLD_DELETE = float(os.getenv("THRESHOLD_DELETE", "0.65"))
 THRESHOLD_FLAG = float(os.getenv("THRESHOLD_FLAG", "0.55"))
 
+SERVER_PORT=int(os.getenv("SERVER_PORT", "5000"))
 
 @app.route("/")
 def index():
@@ -160,5 +161,5 @@ def ai_ping():
 
 if __name__ == "__main__":
     print(f"[INFO] Running with AI_PROVIDER={AI_PROVIDER}")
-    app.run(host="0.0.0.0", port=5000)
+    app.run(host="0.0.0.0", port=SERVER_PORT)
 

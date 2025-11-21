@@ -1,0 +1,28 @@
+variable "project_id" {
+  description = "The Google Cloud project ID."
+  type        = string
+}
+
+variable "region" {
+  description = "The region where resources will be deployed."
+  type        = string
+  default     = "europe-west1"
+}
+
+variable "service_name" {
+  description = "The name for the Cloud Run service."
+  type        = string
+  default     = "dsle-review-moderation"
+}
+
+variable "docker_image" {
+  description = "Container image to deploy to Cloud Run (including tag)."
+  type        = string
+  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+}
+
+variable "docker_port" {
+  description = "Http port to deploy to Cloud Run."
+  type        = string
+  default     = "5000"
+}

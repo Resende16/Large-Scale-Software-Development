@@ -1,2 +1,44 @@
 .env
 .venv
+
+# Local .terraform directories
+.terraform/
+
+# .tfstate files
+*.tfstate
+*.tfstate.backup
+
+# Crash log files
+crash.log
+
+# Exclude CLI config
+.terraformrc
+terraform.rc
+
+# Sensitive variable files
+*.tfvars
+*.tfvars.json
+override.tf
+override.tf.json
+*_override.tf
+
+# Ignore plan output
+*.tfplan
+
+# Ignore CLI workflow locks
+.terraform.lock.hcl
+# If you want to keep the lockfile committed (recommended for reproducible providers), remove the line above
+
+# Editor directories and files
+.vscode/
+/.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
