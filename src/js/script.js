@@ -269,7 +269,10 @@ container.addEventListener('click', async (ev) => {
     if (action === 'remove') {
         if (!confirm('Remove review ID ' + id + '? (simulates admin action)')) return;
         reviewsData = reviewsData.filter(r => r.id !== id);
-        renderReviews(reviewsData);
+        const reviewElement = btn.closest('.review'); 
+        if (reviewElement) {
+            reviewElement.remove();
+        }
         console.log('Admin removed review', id);
         notifySeller(id)    
     }
