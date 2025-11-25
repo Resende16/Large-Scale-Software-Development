@@ -1,11 +1,11 @@
+import json
 import os
-import re
-import time
 import random
 import requests
 from flask import Flask, jsonify, request, send_from_directory
 from requests.auth import HTTPBasicAuth
-
+from subscriber import Subscriber
+from publisher import Publisher
 
 app = Flask(__name__, static_folder="src", static_url_path="/")
 
@@ -22,7 +22,8 @@ API_URL = "https://api.jumpseller.com/v1/products/reviews.json"
 THRESHOLD_DELETE = float(os.getenv("THRESHOLD_DELETE", "0.65"))
 THRESHOLD_FLAG = float(os.getenv("THRESHOLD_FLAG", "0.55"))
 
-SERVER_PORT=int(os.getenv("SERVER_PORT", "5000"))
+SERVER_PORT = int(os.getenv("SERVER_PORT", "5000"))
+
 
 @app.route("/")
 def index():
@@ -146,6 +147,7 @@ def decide_action(ai: dict) -> dict:
         return {"final": "flag", "ai_score": score}
     return {"final": "safe", "ai_score": score}
 
+
 @app.route("/ai/moderate", methods=["POST"])
 def ai_moderate():
     data = request.get_json(force=True)
@@ -154,12 +156,62 @@ def ai_moderate():
     decision = decide_action(ai)
     return jsonify({"ai": ai, "decision": decision}), 200
 
+
 @app.route("/ai/ping", methods=["GET"])
 def ai_ping():
     return jsonify({"provider": AI_PROVIDER}), 200
 
 
+def sub_callback(message):
+    try:
+        payload = message.data.decode("utf-8")
+        data = json.loads(payload)
+        print(f"📥 Mensagem recebida: id={data.get('id')} payload={payload}")
+
+        text = data.get("text", "")
+        ai = call_ai_moderation(text)
+        decision = decide_action(ai)
+
+        print(f"🤖 AI Decision: {decision['final']} (score: {decision['ai_score']})")
+
+    except Exception as e:
+        print("Erro ao processar mensagem:", e)
+    finally:
+        message.ack()
+        print("Mensagem acked")
+
+
+def subscribe_reviews():
+    try:
+        PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT", "meic07t3")
+        TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "new-reviews")
+        SUBSCRIPTION_ID = os.getenv("PUBSUB_SUBSCRIPTION_ID", "new-reviews-sub")
+
+        subscriber = Subscriber(PROJECT_ID, TOPIC_ID, SUBSCRIPTION_ID)
+        print("🚀 Iniciando subscriber...")
+        subscriber.start(callback=sub_callback, blocking=False)
+        print("Subscriber iniciado.")
+        return subscriber
+    except Exception as e:
+        print("Erro ao iniciar subscriber:", e)
+        return None
+
+
 if __name__ == "__main__":
     print(f"[INFO] Running with AI_PROVIDER={AI_PROVIDER}")
-    app.run(host="0.0.0.0", port=SERVER_PORT)
-
+    subscriber = None
+    try:
+        if os.getenv("RUN_SUBSCRIBER", "false").lower() == "true":
+            subscriber = subscribe_reviews()
+        app.run(host="0.0.0.0", port=SERVER_PORT)
+    except KeyboardInterrupt:
+        print("Server interrupted by user")
+    finally:
+        if subscriber:
+            print("Closing subscriber...")
+            subscriber.stop()
+            #
+            # if subscriber._streaming_pull_future:
+            #     subscriber._streaming_pull_future.cancel()
+            # subscriber.subscriber.close()
+            print("Subscriber closed.")

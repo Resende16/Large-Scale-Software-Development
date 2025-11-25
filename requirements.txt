@@ -1,3 +1,6 @@
 flask
 requests
 spacy
+google-cloud
+google-cloud-pubsub
+faker
