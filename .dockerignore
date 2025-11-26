@@ -1,0 +1,5 @@
+.terraform
+.venv
+pubsub_mock
+screenshots
+*.tf
