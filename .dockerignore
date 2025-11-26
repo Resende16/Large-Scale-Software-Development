@@ -1,5 +1,9 @@
 .terraform
+terraform.*
+
 .venv
-pubsub_mock
 screenshots
 *.tf
+
+pubsub_mock
+subscriber_reviews_moderation.py

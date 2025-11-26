@@ -1,3 +1,4 @@
+# python
 import json
 import os
 import random
@@ -24,6 +25,8 @@ THRESHOLD_FLAG = float(os.getenv("THRESHOLD_FLAG", "0.55"))
 
 SERVER_PORT = int(os.getenv("SERVER_PORT", "5000"))
 
+subscriber = None
+publisher = None
 
 @app.route("/")
 def index():
@@ -32,7 +35,7 @@ def index():
 
 @app.route("/reviews", methods=["GET"])
 def get_reviews():
-    # fallback direto se não houver credenciais
+    # direct fallback if no credentials
     if not JUMPSELLER_API_LOGIN or not JUMPSELLER_API_TOKEN:
         return jsonify(sample_reviews()), 200
     try:
@@ -51,7 +54,7 @@ def get_reviews():
             })
         return jsonify(reviews), 200
     except Exception as e:
-        print("Erro /reviews:", e)
+        print("Error /reviews:", e)
         return jsonify(sample_reviews()), 200
 
 
@@ -166,7 +169,7 @@ def sub_callback(message):
     try:
         payload = message.data.decode("utf-8")
         data = json.loads(payload)
-        print(f"📥 Mensagem recebida: id={data.get('id')} payload={payload}")
+        print(f"📥 Message received: id={data.get('id')} payload={payload}")
 
         text = data.get("text", "")
         ai = call_ai_moderation(text)
@@ -174,11 +177,15 @@ def sub_callback(message):
 
         print(f"🤖 AI Decision: {decision['final']} (score: {decision['ai_score']})")
 
+        if publisher:
+            publisher.publish_review(review_id=data.get("id"), status=decision["final"], wait=True)
+            print(f"📤 Published moderation result for review id={data.get('id')}")
+
     except Exception as e:
-        print("Erro ao processar mensagem:", e)
+        print("Error processing message:", e)
     finally:
         message.ack()
-        print("Mensagem acked")
+        print("Message acked")
 
 
 def subscribe_reviews():
@@ -188,21 +195,34 @@ def subscribe_reviews():
         SUBSCRIPTION_ID = os.getenv("PUBSUB_SUBSCRIPTION_ID", "new-reviews-sub")
 
         subscriber = Subscriber(PROJECT_ID, TOPIC_ID, SUBSCRIPTION_ID)
-        print("🚀 Iniciando subscriber...")
+        print("🚀 Starting subscriber...")
         subscriber.start(callback=sub_callback, blocking=False)
-        print("Subscriber iniciado.")
+        print("Subscriber started.")
         return subscriber
     except Exception as e:
-        print("Erro ao iniciar subscriber:", e)
+        print("Error starting subscriber:", e)
+        return None
+
+
+def publisher_moderation():
+    try:
+        PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT", "meic07t3")
+        TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "reviews-moderation")
+
+        publisher = Publisher(PROJECT_ID, TOPIC_ID)
+        print("🚀 Starting publisher...")
+        return publisher
+    except Exception as e:
+        print("Error starting publisher:", e)
         return None
 
 
 if __name__ == "__main__":
     print(f"[INFO] Running with AI_PROVIDER={AI_PROVIDER}")
-    subscriber = None
     try:
         if os.getenv("RUN_SUBSCRIBER", "false").lower() == "true":
             subscriber = subscribe_reviews()
+            publisher = publisher_moderation()
         app.run(host="0.0.0.0", port=SERVER_PORT)
     except KeyboardInterrupt:
         print("Server interrupted by user")
@@ -210,8 +230,4 @@ if __name__ == "__main__":
         if subscriber:
             print("Closing subscriber...")
             subscriber.stop()
-            #
-            # if subscriber._streaming_pull_future:
-            #     subscriber._streaming_pull_future.cancel()
-            # subscriber.subscriber.close()
             print("Subscriber closed.")
