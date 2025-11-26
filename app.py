@@ -1,4 +1,3 @@
-# python
 import json
 import os
 import random
@@ -7,6 +6,8 @@ from flask import Flask, jsonify, request, send_from_directory
 from requests.auth import HTTPBasicAuth
 from subscriber import Subscriber
 from publisher import Publisher
+
+from protos import review_pb2
 
 app = Flask(__name__, static_folder="src", static_url_path="/")
 
@@ -48,7 +49,7 @@ def get_reviews():
             r = item.get("review", {})
             reviews.append({
                 "id": r.get("id", random.randint(1000, 9999)),
-                "user": r.get("customer_email", "Anónimo"),
+                "user": r.get("customer_email", "Anonymous"),
                 "text": r.get("review", ""),
                 "date": (r.get("date") or "")[:10],
             })
@@ -60,14 +61,14 @@ def get_reviews():
 
 def sample_reviews():
     return [
-        {"id": 1, "user": "João", "text": "Excelente produto e entrega rápida. Recomendo!", "date": "2025-10-01"},
-        {"id": 2, "user": "Ana", "text": "Compre agora em http://cheapbuy.com e ganhe prémios!", "date": "2025-09-25"},
-        {"id": 3, "user": "Carlos", "text": "CUIDADO este site é scam! pediram o meu cartão!", "date": "2025-08-14"},
-        {"id": 4, "user": "Pedro", "text": "Ótimo serviço e atendimento impecável.", "date": "2025-09-10"},
+        {"id": 1, "user": "John", "text": "Excellent product and fast delivery. Highly recommend!", "date": "2025-10-01"},
+        {"id": 2, "user": "Anna", "text": "Buy now at http://cheapbuy.com and win prizes!", "date": "2025-09-25"},
+        {"id": 3, "user": "Carlos", "text": "WARNING this site is a scam! They asked for my card!", "date": "2025-08-14"},
+        {"id": 4, "user": "Peter", "text": "Great service and excellent customer support.", "date": "2025-09-10"},
         {"id": 5, "user": "BotSpam", "text": "BUY NOW BUY NOW http://spam.link", "date": "2025-09-22"},
-        {"id": 6, "user": "Maria", "text": "Produto razoável, cumpre o que promete.", "date": "2025-07-30"},
-        {"id": 7, "user": "Sofia", "text": "Clique aqui para ganhar um iPhone grátis!", "date": "2025-09-12"},
-        {"id": 8, "user": "Miguel", "text": "Tudo certo, voltarei a comprar.", "date": "2025-10-04"},
+        {"id": 6, "user": "Mary", "text": "Product is okay, does what it promises.", "date": "2025-07-30"},
+        {"id": 7, "user": "Sophie", "text": "Click here to win a free iPhone!", "date": "2025-09-12"},
+        {"id": 8, "user": "Michael", "text": "All good, I will buy again.", "date": "2025-10-04"},
     ]
 
 
@@ -167,25 +168,49 @@ def ai_ping():
 
 def sub_callback(message):
     try:
-        payload = message.data.decode("utf-8")
-        data = json.loads(payload)
-        print(f"📥 Message received: id={data.get('id')} payload={payload}")
+        # Try to parse Protocol Buffers Review if available
+        data = None
+        if review_pb2 is not None:
+            try:
+                review = review_pb2.Review()
+                review.ParseFromString(message.data)
+                data = {
+                    "id": review.id,
+                    "user": review.customer_email or review.customer_name or "Anonymous",
+                    "text": review.comment,
+                    "date": (review.created or "")[:10],
+                }
+                print(f"📥 Protobuf message received: id={data['id']} review={review}")
+            except Exception:
+                data = None
+
+        # Fallback to JSON if protobuf parse failed or not available
+        if data is None:
+            try:
+                payload = message.data.decode("utf-8")
+                data = json.loads(payload)
+                print(f"📥 JSON message received: id={data.get('id')} payload={payload}")
+            except Exception as e:
+                print("Error decoding incoming message:", e)
+                data = {"id": None, "text": ""}
 
         text = data.get("text", "")
         ai = call_ai_moderation(text)
         decision = decide_action(ai)
-
         print(f"🤖 AI Decision: {decision['final']} (score: {decision['ai_score']})")
 
         if publisher:
+            # keep existing Publisher contract (publish_review) unchanged
             publisher.publish_review(review_id=data.get("id"), status=decision["final"], wait=True)
             print(f"📤 Published moderation result for review id={data.get('id')}")
-
     except Exception as e:
         print("Error processing message:", e)
     finally:
-        message.ack()
-        print("Message acked")
+        try:
+            message.ack()
+            print("Message acked")
+        except Exception as e:
+            print("Error acking message:", e)
 
 
 def subscribe_reviews():

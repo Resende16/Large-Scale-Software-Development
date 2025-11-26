@@ -1,5 +1,3 @@
-# python
-# file: subscriber_reviews_moderation.py
 import os
 import json
 import time
