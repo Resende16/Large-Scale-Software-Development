@@ -54,7 +54,7 @@ def run_bot():
             print(f" [BOT] Alerta recebido: '{alert.text}'")
             alert.accept()
         except TimeoutException:
-            print(" [BOT] Nenhum alerta recebido — a prosseguir mesmo assim.")
+            print(" [BOT] Nenhum alerta recebido — a prosseguir mesmo assim .")
 
         print(" [BOT] Check All concluído!")
 
