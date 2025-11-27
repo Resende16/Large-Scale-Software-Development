@@ -180,14 +180,15 @@ async function analyzeReview(review) {
     const flagsEl = document.getElementById('flags-' + review.id);
     flagsEl.innerHTML = '';
 
-    if (decision === 'auto_delete') {
-      // Remove imediatamente da UI
-      const card = document.querySelector(`.review[data-id="${review.id}"]`);
-      if (card) card.remove();
-      reviewsData = reviewsData.filter(r => r.id !== review.id);
-      console.log('[AUTO-DELETE]', review.id, ai);
-        return { id: review.id, local, ai, final: { spam: true, malicious: true }, reasons: [...local.reasons, 'AI: auto_delete'] };
-    }
+    // if (decision === 'auto_delete') {
+    //   // Remove imediatamente da UI
+    //   const card = document.querySelector(`.review[data-id="${review.id}"]`);
+    //   if (card) card.remove();
+    //
+    //   reviewsData = reviewsData.filter(r => r.id !== review.id);
+    //   console.log('[AUTO-DELETE]', review.id, ai);
+    //     return { id: review.id, local, ai, final: { spam: true, malicious: true }, reasons: [...local.reasons, 'AI: auto_delete'] };
+    // }
 
     const final = { spam: local.spam, malicious: local.malicious };
     const reasons = [...local.reasons];
@@ -268,6 +269,15 @@ container.addEventListener('click', async (ev) => {
     const id = Number(btn.dataset.id);
     if (action === 'remove') {
         if (!confirm('Remove review ID ' + id + '? (simulates admin action)')) return;
+        try {
+            response = await fetch(`/reviews/${id}`, { method: 'DELETE' });
+        } catch (e) {
+            console.warn('Simulated DELETE request failed (no backend)', e);
+        }
+        if (response && !response.ok) {
+            alert('Failed to remove review from server.');
+            return;
+        }
         reviewsData = reviewsData.filter(r => r.id !== id);
         const reviewElement = btn.closest('.review'); 
         if (reviewElement) {

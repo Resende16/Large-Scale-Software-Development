@@ -1,4 +1,5 @@
 flask
+flask-socketio
 requests
 spacy
 google-cloud
