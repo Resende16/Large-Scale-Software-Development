@@ -164,7 +164,6 @@ def decide_action(ai: dict) -> dict:
 
 def sample_reviews():
     if subscriber:
-        subscriber.reset()  # TODO: just for testing, remove in production
         return reviews_from_pubsub
     return default_sample_reviews
 
