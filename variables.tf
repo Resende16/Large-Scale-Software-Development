@@ -38,3 +38,9 @@ variable "pubsub_enabled" {
   type        = bool
   default     = false
 }
+
+variable "default_service_account_email" {
+  description = "The email of the default Compute Engine service account."
+  type        = string
+  default     = ""
+}

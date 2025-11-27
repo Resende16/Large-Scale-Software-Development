@@ -63,7 +63,7 @@ resource "google_secret_manager_secret_version" "credentials_version" {
 resource "google_secret_manager_secret_iam_member" "accessor" {
   secret_id = google_secret_manager_secret.credentials.id
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:pubsub-backend@ds-2526-mips.iam.gserviceaccount.com"
+  member    = "serviceAccount:${var.default_service_account_email}"
 }
 
 #  Review and Moderation Pub/Sub topics and subscriptions

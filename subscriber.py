@@ -40,8 +40,10 @@ class Subscriber:
         print("Credentials obtained, initializing subscriber client...")
         self.subscriber = subscriber_client or pubsub_v1.SubscriberClient(credentials=self.credentials)
         print("Subscriber client initialized.")
-        self.topic_path = self.subscriber.topic_path(service_account_info["project_id"], self.topic_id)
-        self.subscription_path = self.subscriber.subscription_path(service_account_info["project_id"],
+        account_info_project_id = service_account_info["project_id"]
+        print("Account info project ID:", account_info_project_id)
+        self.topic_path = self.subscriber.topic_path(account_info_project_id, self.topic_id)
+        self.subscription_path = self.subscriber.subscription_path(account_info_project_id,
                                                                    self.subscription_id)
         self._streaming_pull_future = None
 
