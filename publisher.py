@@ -32,7 +32,8 @@ class Publisher:
             logger.warning("Could not create topic: %s", e)
 
     def publish_review(self, review_id: str, status: str, wait: bool = True, timeout: float = 10.0) -> Optional[str]:
-        payload = json.dumps({"id": review_id, "status": status}).encode("utf-8")
+        # TODO: adjust payload to include status if needed
+        payload = json.dumps({"id": review_id}).encode("utf-8")
         try:
             self.create_topic_if_needed()
             future = self.publisher.publish(self.topic_path, payload)

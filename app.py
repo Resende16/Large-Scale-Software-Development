@@ -30,17 +30,18 @@ subscriber = None
 publisher = None
 
 default_sample_reviews = [
-        {"id": 1, "user": "John", "text": "Excellent product and fast delivery. Highly recommend!", "date": "2025-10-01"},
-        {"id": 2, "user": "Anna", "text": "Buy now at http://cheapbuy.com and win prizes!", "date": "2025-09-25"},
-        {"id": 3, "user": "Carlos", "text": "WARNING this site is a scam! They asked for my card!", "date": "2025-08-14"},
-        {"id": 4, "user": "Peter", "text": "Great service and excellent customer support.", "date": "2025-09-10"},
-        {"id": 5, "user": "BotSpam", "text": "BUY NOW BUY NOW http://spam.link", "date": "2025-09-22"},
-        {"id": 6, "user": "Mary", "text": "Product is okay, does what it promises.", "date": "2025-07-30"},
-        {"id": 7, "user": "Sophie", "text": "Click here to win a free iPhone!", "date": "2025-09-12"},
-        {"id": 8, "user": "Michael", "text": "All good, I will buy again.", "date": "2025-10-04"},
-    ]
+    {"id": 1, "user": "John", "text": "Excellent product and fast delivery. Highly recommend!", "date": "2025-10-01"},
+    {"id": 2, "user": "Anna", "text": "Buy now at http://cheapbuy.com and win prizes!", "date": "2025-09-25"},
+    {"id": 3, "user": "Carlos", "text": "WARNING this site is a scam! They asked for my card!", "date": "2025-08-14"},
+    {"id": 4, "user": "Peter", "text": "Great service and excellent customer support.", "date": "2025-09-10"},
+    {"id": 5, "user": "BotSpam", "text": "BUY NOW BUY NOW http://spam.link", "date": "2025-09-22"},
+    {"id": 6, "user": "Mary", "text": "Product is okay, does what it promises.", "date": "2025-07-30"},
+    {"id": 7, "user": "Sophie", "text": "Click here to win a free iPhone!", "date": "2025-09-12"},
+    {"id": 8, "user": "Michael", "text": "All good, I will buy again.", "date": "2025-10-04"},
+]
 
 reviews_from_pubsub = []
+
 
 @app.route("/")
 def index():
@@ -72,7 +73,13 @@ def get_reviews():
         return jsonify(sample_reviews()), 200
 
 
-
+@app.route("/reviews/<int:review_id>", methods=["DELETE"])
+def delete_review(review_id: int) -> bool:
+    print(f"Publishing delete for review_id={review_id}")
+    if publisher:
+        publisher.publish_review(review_id=review_id, status="auto_delete", wait=True)
+    reviews_from_pubsub.remove(next(r for r in reviews_from_pubsub if r["id"] == review_id))
+    return jsonify({"deleted": True}), 200
 
 
 def call_openai_moderation(text: str) -> dict:
@@ -154,10 +161,12 @@ def decide_action(ai: dict) -> dict:
         return {"final": "flag", "ai_score": score}
     return {"final": "safe", "ai_score": score}
 
+
 def sample_reviews():
-    if  subscriber:
+    if subscriber:
         return reviews_from_pubsub
     return default_sample_reviews
+
 
 @app.route("/ai/moderate", methods=["POST"])
 def ai_moderate():
@@ -212,7 +221,7 @@ def sub_callback(message):
 
         reviews_from_pubsub.append(data)
 
-        #text = data.get("text", "")
+        # text = data.get("text", "")
         # ai = call_ai_moderation(text)
         # decision = decide_action(ai)
         # print(f"🤖 AI Decision: {decision['final']} (score: {decision['ai_score']})")
