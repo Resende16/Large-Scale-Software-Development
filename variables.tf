@@ -32,3 +32,9 @@ variable "pubsub_credentials_file_path" {
   type        = string
   default     = "./path-to-your-credentials.json"
 }
+
+variable "pubsub_enabled" {
+  description = "Flag to enable Pub/Sub integration."
+  type        = bool
+  default     = false
+}

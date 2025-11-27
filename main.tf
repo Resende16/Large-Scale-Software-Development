@@ -6,7 +6,16 @@ resource "google_cloud_run_v2_service" "default" {
     containers {
       image = var.docker_image
       ports {
-            container_port = var.docker_port
+        container_port = var.docker_port
+      }
+
+      env {
+        name  = "PUBSUB_ENABLED"
+        value = var.pubsub_enabled
+      }
+      env {
+        name  = "GOOGLE_CLOUD_PROJECT"
+        value = var.project_id
       }
     }
   }
@@ -17,7 +26,7 @@ resource "google_cloud_run_v2_service_iam_binding" "public_access" {
   location = google_cloud_run_v2_service.default.location
   name     = google_cloud_run_v2_service.default.name
 
-  role   = "roles/run.invoker"
+  role    = "roles/run.invoker"
   members = ["allUsers"]
 }
 
@@ -50,20 +59,17 @@ resource "google_secret_manager_secret_version" "credentials_version" {
   secret_data = base64encode(file(var.pubsub_credentials_file_path))
 }
 
-# # allow the Pub/Sub service account to access the secret
-# resource "google_secret_manager_secret_iam_member" "accessor" {
-#   secret_id = google_secret_manager_secret.credentials.id
-#   role      = "roles/secretmanager.secretAccessor"
-#   member    = "serviceAccount:pubsub-backend@ds-2526-mips.iam.gserviceaccount.com"
-# }
-
-
-
+# allow the Pub/Sub service account to access the secret
+resource "google_secret_manager_secret_iam_member" "accessor" {
+  secret_id = google_secret_manager_secret.credentials.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:pubsub-backend@ds-2526-mips.iam.gserviceaccount.com"
+}
 
 #  Review and Moderation Pub/Sub topics and subscriptions
 resource "google_pubsub_topic" "new_review_topic" {
-    name    = "new_review"
-    project = var.project_id
+  name    = "new_review"
+  project = var.project_id
 }
 
 resource "google_pubsub_topic" "review_moderation_topic" {
@@ -73,7 +79,7 @@ resource "google_pubsub_topic" "review_moderation_topic" {
 
 resource "google_pubsub_subscription" "review_moderation_topic" {
   name    = "new_review_sub"
-  topic   = google_pubsub_topic.new_review_topic.name //
+  topic = google_pubsub_topic.new_review_topic.name //
   project = var.project_id
 }
 
