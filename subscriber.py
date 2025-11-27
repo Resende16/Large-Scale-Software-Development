@@ -1,12 +1,18 @@
 # python
+import base64
+import datetime
 import os
 import json
 import logging
 from typing import Optional, Callable
 
 from google.cloud import pubsub_v1
+from google.cloud import secretmanager
+from google.oauth2 import service_account
 from google.api_core.exceptions import AlreadyExists
 from concurrent.futures import TimeoutError
+from google.auth import jwt
+from google.protobuf import timestamp_pb2
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -14,18 +20,29 @@ logger = logging.getLogger(__name__)
 
 class Subscriber:
     def __init__(
-        self,
-        project_id: str,
-        topic_id: str,
-        subscription_id: str,
-        subscriber_client: Optional[pubsub_v1.SubscriberClient] = None,
+            self,
+            project_id: str,
+            topic_id: str,
+            subscription_id: str,
+            credentials: Optional[jwt.Credentials] = None,
+            subscriber_client: Optional[pubsub_v1.SubscriberClient] = None,
     ) -> None:
         self.project_id = project_id
         self.topic_id = topic_id
         self.subscription_id = subscription_id
-        self.subscriber = subscriber_client or pubsub_v1.SubscriberClient()
-        self.topic_path = self.subscriber.topic_path(self.project_id, self.topic_id)
-        self.subscription_path = self.subscriber.subscription_path(self.project_id, self.subscription_id)
+        sm_client = secretmanager.SecretManagerServiceClient()
+        name = f"projects/{project_id}/secrets/ds-2526-mips-credentials/versions/latest"
+        response = sm_client.access_secret_version(name=name)
+        service_account_info = json.loads(base64.decodebytes(response.payload.data))
+        self.credentials = credentials or jwt.Credentials.from_service_account_info(
+            service_account_info, audience="https://pubsub.googleapis.com/google.pubsub.v1.Subscriber"
+        )
+        print("Credentials obtained, initializing subscriber client...")
+        self.subscriber = subscriber_client or pubsub_v1.SubscriberClient(credentials=self.credentials)
+        print("Subscriber client initialized.")
+        self.topic_path = self.subscriber.topic_path(service_account_info["project_id"], self.topic_id)
+        self.subscription_path = self.subscriber.subscription_path(service_account_info["project_id"],
+                                                                   self.subscription_id)
         self._streaming_pull_future = None
 
     def create_subscription_if_needed(self) -> None:
@@ -51,9 +68,27 @@ class Subscriber:
             message.ack()
             logger.info("Message acked")
 
-    def start(self, callback: Optional[Callable] = None, blocking: bool = True, timeout: Optional[float] = None) -> None:
+    # Reset subscription to 24 hours ago (for reprocessing messages)
+    # just for testing purposes, not to use in "final" production
+    def reset(self) -> None:
+        client = self.subscriber
+        sub_path = client.subscription_path("ds-2526-mips", self.subscription_id)
+        ts = timestamp_pb2.Timestamp()
+        dt = datetime.datetime.utcnow() - datetime.timedelta(hours=24)
+        ts.FromDatetime(dt)
+        seek_request_dict = {
+            "subscription": sub_path,
+            "time": ts
+        }
+        request = pubsub_v1.types.SeekRequest(seek_request_dict)
+        print("Seeking to time:", dt.isoformat())
+        client.seek(request=request)
+
+
+    def start(self, callback: Optional[Callable] = None, blocking: bool = True,
+              timeout: Optional[float] = None) -> None:
         callback = callback or self._callback
-        self.create_subscription_if_needed()
+        # self.create_subscription_if_needed()
         self._streaming_pull_future = self.subscriber.subscribe(self.subscription_path, callback=callback)
         logger.info("Subscriber listening on: %s", self.subscription_path)
 

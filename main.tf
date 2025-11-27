@@ -26,24 +26,60 @@ output "service_url" {
   value       = google_cloud_run_v2_service.default.uri
 }
 
-resource "google_pubsub_topic" "new-reviews" {
-  name    = "new-reviews"
+
+# activate o Secret Manager API
+resource "google_project_service" "secretmanager" {
+  project            = var.project_id
+  service            = "secretmanager.googleapis.com"
+  disable_on_destroy = false
+}
+
+# create the secret
+resource "google_secret_manager_secret" "credentials" {
+  project   = var.project_id
+  secret_id = "ds-2526-mips-credentials"
+  replication {
+    auto {}
+  }
+  depends_on = [google_project_service.secretmanager]
+}
+
+# add a secret version with the credentials data
+resource "google_secret_manager_secret_version" "credentials_version" {
+  secret      = google_secret_manager_secret.credentials.id
+  secret_data = base64encode(file(var.pubsub_credentials_file_path))
+}
+
+# # allow the Pub/Sub service account to access the secret
+# resource "google_secret_manager_secret_iam_member" "accessor" {
+#   secret_id = google_secret_manager_secret.credentials.id
+#   role      = "roles/secretmanager.secretAccessor"
+#   member    = "serviceAccount:pubsub-backend@ds-2526-mips.iam.gserviceaccount.com"
+# }
+
+
+
+
+#  Review and Moderation Pub/Sub topics and subscriptions
+resource "google_pubsub_topic" "new_review_topic" {
+    name    = "new_review"
+    project = var.project_id
+}
+
+resource "google_pubsub_topic" "review_moderation_topic" {
+  name    = "review_moderation_topic"
   project = var.project_id
 }
 
-resource "google_pubsub_topic" "reviews-moderation" {
-  name    = "reviews-moderation"
+resource "google_pubsub_subscription" "review_moderation_topic" {
+  name    = "new_review_sub"
+  topic   = google_pubsub_topic.new_review_topic.name //
   project = var.project_id
 }
 
-resource "google_pubsub_subscription" "reviews-moderation" {
-  name    = "new-reviews-sub"
-  topic   = google_pubsub_topic.new-reviews.name //
+resource "google_pubsub_subscription" "moderated-review" {
+  name    = "moderated_review_sub"
+  topic   = google_pubsub_topic.review_moderation_topic.name
   project = var.project_id
 }
-
-resource "google_pubsub_subscription" "moderated-reviews" {
-  name    = "moderated-reviews-sub"
-  topic   = google_pubsub_topic.reviews-moderation.name
-  project = var.project_id
-}
+# End of Pub/Sub topics and subscriptions specification

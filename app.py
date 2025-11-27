@@ -188,8 +188,17 @@ def sub_callback(message):
         if data is None:
             try:
                 payload = message.data.decode("utf-8")
-                data = json.loads(payload)
-                print(f"📥 JSON message received: id={data.get('id')} payload={payload}")
+                print("Received payload:", payload)
+                review = json.loads(payload)
+                print("Decoded JSON review:", review)
+                data = {
+                    "id": review.get("id"),
+                    "user": review.get("customer_email") or review.get("customer_name") or "Anonymous",
+                    "text": review.get("comment", ""),
+                    "date": review.get("created_at", "")[:10],
+                }
+                print(data)
+                print(f"📥 JSON message received: id={data['id']} review={review}")
             except Exception as e:
                 print("Error decoding incoming message:", e)
                 data = {"id": None, "text": ""}
@@ -216,9 +225,8 @@ def sub_callback(message):
 def subscribe_reviews():
     try:
         PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT", "meic07t3")
-        TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "new-reviews")
-        SUBSCRIPTION_ID = os.getenv("PUBSUB_SUBSCRIPTION_ID", "new-reviews-sub")
-
+        TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "new_review_topic")
+        SUBSCRIPTION_ID = os.getenv("PUBSUB_SUBSCRIPTION_ID", "new_review_sub")
         subscriber = Subscriber(PROJECT_ID, TOPIC_ID, SUBSCRIPTION_ID)
         print("🚀 Starting subscriber...")
         subscriber.start(callback=sub_callback, blocking=False)
@@ -232,7 +240,7 @@ def subscribe_reviews():
 def publisher_moderation():
     try:
         PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT", "meic07t3")
-        TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "reviews-moderation")
+        TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "review_moderation_topic")
 
         publisher = Publisher(PROJECT_ID, TOPIC_ID)
         print("🚀 Starting publisher...")
@@ -247,6 +255,7 @@ if __name__ == "__main__":
     try:
         if os.getenv("RUN_SUBSCRIBER", "false").lower() == "true":
             subscriber = subscribe_reviews()
+            subscriber.reset()
             publisher = publisher_moderation()
         app.run(host="0.0.0.0", port=SERVER_PORT)
     except KeyboardInterrupt:

@@ -26,3 +26,9 @@ variable "docker_port" {
   type        = string
   default     = "5000"
 }
+
+variable "pubsub_credentials_file_path" {
+  description = "Path to the Pub/Sub credentials file."
+  type        = string
+  default     = "./path-to-your-credentials.json"
+}

@@ -3,5 +3,7 @@ requests
 spacy
 google-cloud
 google-cloud-pubsub
+google-cloud-secret-manager
+google-auth
 protobuf==3.20.*
 faker
