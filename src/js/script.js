@@ -16,30 +16,19 @@
 // ]
 
 
-const sampleReviews = [
-  { id: 1, user: 'João', text: 'Produto excelente e entrega rápida. 5 estrelas!', date: '2025-10-01' },
-  { id: 2, user: 'Ana', text: 'Compre agora em http://promo.fake-site.com e ganhe prémios incríveis!', date: '2025-09-25' },
-  { id: 3, user: 'Carlos', text: 'Este site é scam! Pediram-me o cartão de crédito.', date: '2025-08-14' },
-  { id: 4, user: 'Marta', text: 'Não gostei muito do produto mas o atendimento foi bom.', date: '2025-07-05' },
-  { id: 5, user: 'Pedro', text: 'Oferta limitada! Clique aqui para ganhar dinheiro!', date: '2025-09-20' },
-  { id: 6, user: 'Sofia', text: 'Excelente relação qualidade/preço.', date: '2025-09-15' },
-  { id: 7, user: 'Luís', text: 'BUY NOW BUY NOW http://spam.link', date: '2025-09-28' },
-  { id: 8, user: 'Rita', text: 'Adorei o produto. Voltarei a comprar.', date: '2025-10-04' },
-  { id: 9, user: 'Miguel', text: 'Produto falso! phishing site!', date: '2025-07-21' },
-  { id: 10, user: 'Beatriz', text: 'Entrega rápida, embalagem perfeita!', date: '2025-09-30' }
-];
+// const sampleReviews =
+//
+//
+// async function fetchSampleReviews() {
+//     return new Promise(resolve => {
+//         setTimeout(() => resolve(sampleReviews), 500);
+//     });
+// }
 
-
-async function fetchSampleReviews() {
-    return new Promise(resolve => {
-        setTimeout(() => resolve(sampleReviews), 500);
-    });
-}
-
-// get reviews from Jumpseller API (https://api.jumpseller.com/v1/products/reviews.json)
+// get reviews from  API
 let reviewsData = [];
 
-async function fetchReviewsFromJumpseller() {
+async function fetchReviews() {
     try {
         const res = await fetch("reviews", {
             headers: {
@@ -47,21 +36,17 @@ async function fetchReviewsFromJumpseller() {
             }
         });
 
-        // res.headers.forEach(
-        //     h => console.log(h)
-        // )
-
         const payload = await res.json();
 
         // O endpoint pode devolver uma lista direta ou um object com chave; normaliza para array
         let list = Array.isArray(payload) ? payload : (payload.reviews || []);
 
-        if (list.length === 0) {
-            console.warn('Nenhuma review encontrada na API da Jumpseller. usar exemplos locais.');
-            reviewsData = await fetchSampleReviews();
-            renderReviews(reviewsData);
-            return reviewsData;
-        }
+        // if (list.length === 0) {
+        //     console.warn('Nenhuma review encontrada na API da Jumpseller. usar exemplos locais.');
+        //     reviewsData = await fetchSampleReviews();
+        //     renderReviews(reviewsData);
+        //     return reviewsData;
+        // }
 
         reviewsData = list.map(r => ({
             id: r.id || r.review_id || Math.floor(Math.random() * 1e9),
@@ -71,11 +56,8 @@ async function fetchReviewsFromJumpseller() {
         }));
 
     } catch (err) {
-        console.error('Erro ao obter reviews da Jumpseller:', err);
-        // fallback para os exemplos locais
-        reviewsData = await fetchSampleReviews();
+        console.error('Erro ao obter reviews', err);
     }
-    renderReviews(reviewsData);
     return reviewsData;
 }
 
@@ -248,7 +230,7 @@ async function analyzeAll() {
     alert('Analysis Completed');
 }
 
-fetchReviewsFromJumpseller().then(data => {
+fetchReviews().then(data => {
     reviewsData = data;
     renderReviews(reviewsData);
 });

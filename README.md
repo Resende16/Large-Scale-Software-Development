@@ -71,10 +71,6 @@ If the AI score exceeds a defined threshold, the review is automatically deleted
    ```bash
    docker-compose up --build
    ```
-## Environment Variables
-- GET_REVIEWS_DISABLED: Set to "true" to disable fetching reviews from Jumpseller API.
-- JUMPSERVER_API_KEY: API key for Jumpseller integration.
-- JUMPSERVER_API_TOKEN: API token for Jumpseller integration.
 
 ## Terraform Deployment on GCP
 

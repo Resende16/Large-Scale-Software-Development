@@ -6,38 +6,29 @@ from flask import Flask, jsonify, request, send_from_directory
 from requests.auth import HTTPBasicAuth
 from subscriber import Subscriber
 from publisher import Publisher
+from dotenv import load_dotenv
 
 from protos import review_pb2
 
+
 app = Flask(__name__, static_folder="src", static_url_path="/")
 
-AI_PROVIDER = os.getenv("AI_PROVIDER", "spacy").lower()  # "openai" | "spacy" | "sklearn"
-
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "omni-moderation-latest")
-AI_API_URL = os.getenv("AI_API_URL", "https://api.openai.com/v1/moderations")
-
-JUMPSELLER_API_LOGIN = os.getenv("JUMPSELLER_API_LOGIN")
-JUMPSELLER_API_TOKEN = os.getenv("JUMPSELLER_API_TOKEN")
-API_URL = "https://api.jumpseller.com/v1/products/reviews.json"
-
-THRESHOLD_DELETE = float(os.getenv("THRESHOLD_DELETE", "0.65"))
-THRESHOLD_FLAG = float(os.getenv("THRESHOLD_FLAG", "0.55"))
-
-SERVER_PORT = int(os.getenv("SERVER_PORT", "5000"))
 
 subscriber = None
 publisher = None
 
 default_sample_reviews = [
-    {"id": 1, "user": "John", "text": "Excellent product and fast delivery. Highly recommend!", "date": "2025-10-01"},
-    {"id": 2, "user": "Anna", "text": "Buy now at http://cheapbuy.com and win prizes!", "date": "2025-09-25"},
-    {"id": 3, "user": "Carlos", "text": "WARNING this site is a scam! They asked for my card!", "date": "2025-08-14"},
-    {"id": 4, "user": "Peter", "text": "Great service and excellent customer support.", "date": "2025-09-10"},
-    {"id": 5, "user": "BotSpam", "text": "BUY NOW BUY NOW http://spam.link", "date": "2025-09-22"},
-    {"id": 6, "user": "Mary", "text": "Product is okay, does what it promises.", "date": "2025-07-30"},
-    {"id": 7, "user": "Sophie", "text": "Click here to win a free iPhone!", "date": "2025-09-12"},
-    {"id": 8, "user": "Michael", "text": "All good, I will buy again.", "date": "2025-10-04"},
+    {"id": 1, "user": "João", "text": "Produto excelente e entrega rápida. 5 estrelas!", "date": "2025-10-01"},
+    {"id": 2, "user": "Ana", "text": "Compre agora em http://promo.fake-site.com e ganhe prémios incríveis!",
+     "date": "2025-09-25"},
+    {"id": 3, "user": "Carlos", "text": "Este site é scam! Pediram-me o cartão de crédito.", "date": "2025-08-14"},
+    {"id": 4, "user": "Marta", "text": "Não gostei muito do produto mas o atendimento foi bom.", "date": "2025-07-05"},
+    {"id": 5, "user": "Pedro", "text": "Oferta limitada! Clique aqui para ganhar dinheiro!", "date": "2025-09-20"},
+    {"id": 6, "user": "Sofia", "text": "Excelente relação qualidade/preço.", "date": "2025-09-15"},
+    {"id": 7, "user": "Luís", "text": "BUY NOW BUY NOW http://spam.link", "date": "2025-09-28"},
+    {"id": 8, "user": "Rita", "text": "Adorei o produto. Voltarei a comprar.", "date": "2025-10-04"},
+    {"id": 9, "user": "Miguel", "text": "Produto falso! phishing site!", "date": "2025-07-21"},
+    {"id": 10, "user": "Beatriz", "text": "Entrega rápida, embalagem perfeita!", "date": "2025-09-30"}
 ]
 
 reviews_from_pubsub = []
@@ -50,27 +41,11 @@ def index():
 
 @app.route("/reviews", methods=["GET"])
 def get_reviews():
-    # direct fallback if no credentials
-    if not JUMPSELLER_API_LOGIN or not JUMPSELLER_API_TOKEN:
-        return jsonify(sample_reviews()), 200
-    try:
-        resp = requests.get(API_URL, auth=HTTPBasicAuth(JUMPSELLER_API_LOGIN, JUMPSELLER_API_TOKEN), timeout=10)
-        if resp.status_code != 200:
-            return jsonify(sample_reviews()), 200
-        data = resp.json()
-        reviews = []
-        for item in data if isinstance(data, list) else data.get("reviews", []):
-            r = item.get("review", {})
-            reviews.append({
-                "id": r.get("id", random.randint(1000, 9999)),
-                "user": r.get("customer_email", "Anonymous"),
-                "text": r.get("review", ""),
-                "date": (r.get("date") or "")[:10],
-            })
-        return jsonify(reviews), 200
-    except Exception as e:
-        print("Error /reviews:", e)
-        return jsonify(sample_reviews()), 200
+    if PUBSUB_ENABLED:
+        print("Returning reviews from Pub/Sub")
+        return reviews_from_pubsub
+    print("Returning default sample reviews")
+    return default_sample_reviews
 
 
 @app.route("/reviews/<int:review_id>", methods=["DELETE"])
@@ -160,12 +135,6 @@ def decide_action(ai: dict) -> dict:
     elif score >= THRESHOLD_FLAG:
         return {"final": "flag", "ai_score": score}
     return {"final": "safe", "ai_score": score}
-
-
-def sample_reviews():
-    if subscriber:
-        return reviews_from_pubsub
-    return default_sample_reviews
 
 
 @app.route("/ai/moderate", methods=["POST"])
@@ -268,7 +237,22 @@ def publisher_moderation():
         return None
 
 
+def load_env_variables():
+    global AI_PROVIDER, OPENAI_API_KEY, OPENAI_MODEL, AI_API_URL, PUBSUB_ENABLED, THRESHOLD_DELETE, THRESHOLD_FLAG, SERVER_PORT
+    load_dotenv()
+    AI_PROVIDER = os.getenv("AI_PROVIDER", "spacy").lower()  # "openai" | "spacy" | "sklearn"
+    OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+    OPENAI_MODEL = os.getenv("OPENAI_MODEL", "omni-moderation-latest")
+    AI_API_URL = os.getenv("AI_API_URL", "https://api.openai.com/v1/moderations")
+    PUBSUB_ENABLED = os.getenv("PUBSUB_ENABLED", "false")
+    THRESHOLD_DELETE = float(os.getenv("THRESHOLD_DELETE", "0.65"))
+    THRESHOLD_FLAG = float(os.getenv("THRESHOLD_FLAG", "0.55"))
+    SERVER_PORT = int(os.getenv("SERVER_PORT", "5000"))
+    print(f"[CONFIG] AI_PROVIDER={AI_PROVIDER}, PUBSUB_ENABLED={PUBSUB_ENABLED}, THRESHOLD_DELETE={THRESHOLD_DELETE}, THRESHOLD_FLAG={THRESHOLD_FLAG}, SERVER_PORT={SERVER_PORT}")
+
 if __name__ == "__main__":
+    load_env_variables()
+
     print(f"[INFO] Running with AI_PROVIDER={AI_PROVIDER}")
     try:
         if os.getenv("PUBSUB_ENABLED", "false").lower() == "true":
