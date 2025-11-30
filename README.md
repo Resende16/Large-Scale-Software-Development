@@ -50,7 +50,7 @@ python3 app.py
 
 If the AI score exceeds a defined threshold, the review is automatically deleted; if the result is uncertain, it is flagged for manual verification by the admin. Reviews that pass all checks are marked as safe. The system includes retry and backoff mechanisms to handle API rate limits and supports a mock mode for offline testing without consuming API credits.
 
-![AI Working](screenshots/img.PNG)
+![AI Working](docs/img.PNG)
 
 
 ## Features
@@ -118,3 +118,7 @@ And run:
 terraform init
 terraform apply
 ````
+
+
+
+
