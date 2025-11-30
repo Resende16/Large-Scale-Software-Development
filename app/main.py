@@ -4,11 +4,11 @@ import random
 import requests
 from flask import Flask, jsonify, request, send_from_directory
 from requests.auth import HTTPBasicAuth
-from subscriber import Subscriber
-from publisher import Publisher
+from app.pubsub.subscriber import Subscriber
+from app.pubsub.publisher import Publisher
 from dotenv import load_dotenv
 
-from protos import review_pb2
+from app.protos import review_pb2
 
 
 app = Flask(__name__, static_folder="src", static_url_path="/")

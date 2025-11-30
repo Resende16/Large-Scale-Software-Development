@@ -2,7 +2,7 @@ import os
 import json
 import time
 import signal
-from subscriber import Subscriber
+from app.pubsub.subscriber import Subscriber
 
 VERSION = "0.1"
 running = True
