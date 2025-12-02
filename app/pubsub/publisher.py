@@ -31,7 +31,7 @@ class Publisher:
         except Exception as e:
             logger.warning("Could not create topic: %s", e)
 
-    def publish_review(self, review_id: str, status: str, wait: bool = True, timeout: float = 10.0) -> Optional[str]:
+    def publish_review_delete(self, review_id: str, status: str, wait: bool = True, timeout: float = 10.0) -> Optional[str]:
         # TODO: adjust payload to include status if needed
         payload = json.dumps({"id": review_id}).encode("utf-8")
         try:

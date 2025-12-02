@@ -45,6 +45,9 @@ def get_reviews():
         print("Returning reviews from Pub/Sub")
         return reviews_from_pubsub
     print("Returning default sample reviews")
+    reviews_from_pubsub.clear()
+    reviews_from_pubsub.append(random.choice(default_sample_reviews))
+
     return default_sample_reviews
 
 
@@ -52,8 +55,12 @@ def get_reviews():
 def delete_review(review_id: int) -> bool:
     print(f"Publishing delete for review_id={review_id}")
     if publisher:
-        publisher.publish_review(review_id=review_id, status="auto_delete", wait=True)
-    reviews_from_pubsub.remove(next(r for r in reviews_from_pubsub if r["id"] == review_id))
+        publisher.publish_review_delete(review_id=review_id, status="auto_delete", wait=True)
+    deleted_review = next((r for r in reviews_from_pubsub if r["id"] == review_id), None)
+    if not deleted_review:
+        return jsonify({"deleted": False, "error": "Review not found"}), 404
+    print("Deleting review:", deleted_review)
+    reviews_from_pubsub.remove(deleted_review)
     return jsonify({"deleted": True}), 200
 
 
