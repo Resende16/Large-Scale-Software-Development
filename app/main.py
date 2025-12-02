@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 from app.protos import review_pb2
 
 
-app = Flask(__name__, static_folder="src", static_url_path="/")
+app = Flask(__name__, static_folder="frontend", static_url_path="/")
 
 
 subscriber = None
@@ -41,7 +41,7 @@ def index():
 
 @app.route("/reviews", methods=["GET"])
 def get_reviews():
-    if PUBSUB_ENABLED:
+    if PUBSUB_ENABLED == "true":
         print("Returning reviews from Pub/Sub")
         return reviews_from_pubsub
     print("Returning default sample reviews")
@@ -244,7 +244,7 @@ def load_env_variables():
     OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
     OPENAI_MODEL = os.getenv("OPENAI_MODEL", "omni-moderation-latest")
     AI_API_URL = os.getenv("AI_API_URL", "https://api.openai.com/v1/moderations")
-    PUBSUB_ENABLED = os.getenv("PUBSUB_ENABLED", "false")
+    PUBSUB_ENABLED = os.getenv("PUBSUB_ENABLED", "False")
     THRESHOLD_DELETE = float(os.getenv("THRESHOLD_DELETE", "0.65"))
     THRESHOLD_FLAG = float(os.getenv("THRESHOLD_FLAG", "0.55"))
     SERVER_PORT = int(os.getenv("SERVER_PORT", "5000"))
