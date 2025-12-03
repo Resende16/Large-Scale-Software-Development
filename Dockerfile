@@ -4,9 +4,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 RUN python3 -m spacy download en_core_web_sm
 
-COPY *.py ./
-COPY src ./src
-COPY protos ./protos
+COPY app .
+RUN rmdir /app/pubsub_mock 2>/dev/null || true
 
 EXPOSE 5000
-CMD ["python", "app.py"]
+WORKDIR /
+CMD ["python", "-m", "app.main"]
