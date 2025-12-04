@@ -1,15 +1,17 @@
 import json
 import os
 import random
+from typing import Tuple
+
 import requests
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request, send_from_directory, Response
 from requests.auth import HTTPBasicAuth
 from app.pubsub.subscriber import Subscriber
 from app.pubsub.publisher import Publisher
 from dotenv import load_dotenv
 
 from app.protos import review_pb2
-
+from app.jumpseller.jump_seller_api import get_customer_info_by_id, get_product_info_by_id
 
 app = Flask(__name__, static_folder="frontend", static_url_path="/")
 
@@ -45,22 +47,26 @@ def get_reviews():
         print("Returning reviews from Pub/Sub")
         return reviews_from_pubsub
     print("Returning default sample reviews")
-    reviews_from_pubsub.clear()
-    reviews_from_pubsub.append(random.choice(default_sample_reviews))
-
+    # reviews_from_pubsub.clear()
+    # for review in default_sample_reviews:
+    #     reviews_from_pubsub.append(review.copy())
     return default_sample_reviews
 
 
 @app.route("/reviews/<int:review_id>", methods=["DELETE"])
-def delete_review(review_id: int) -> bool:
+def delete_review(review_id: int) -> tuple[Response, int]:
     print(f"Publishing delete for review_id={review_id}")
-    if publisher:
-        publisher.publish_review_delete(review_id=review_id, status="auto_delete", wait=True)
-    deleted_review = next((r for r in reviews_from_pubsub if r["id"] == review_id), None)
+    print("Current reviews:", reviews_from_pubsub)
+    if PUBSUB_ENABLED == "true":
+        publisher.publish_review_delete(review_id=str(review_id), status="auto_delete", wait=True)
+        deleted_review = next((r for r in reviews_from_pubsub if r.get("id") == review_id), None)
+        reviews_from_pubsub.remove(deleted_review)
+    else:
+        deleted_review = next((r for r in default_sample_reviews if r.get("id") == review_id), None)
+        default_sample_reviews.remove(deleted_review)
     if not deleted_review:
         return jsonify({"deleted": False, "error": "Review not found"}), 404
     print("Deleting review:", deleted_review)
-    reviews_from_pubsub.remove(deleted_review)
     return jsonify({"deleted": True}), 200
 
 
@@ -166,8 +172,20 @@ def sub_callback(message):
             try:
                 review = review_pb2.Review()
                 review.ParseFromString(message.data)
+                customer = get_customer_info_by_id(review.get("customer_id"))
+                ## Enrich review with customer info (if not present)
+                if customer:
+                    review["customer_name"] = customer.get("fullname", review.get("customer_name"))
+                    review["customer_email"] = customer.get("email", review.get("customer_email"))
+                product = get_product_info_by_id(review.get("product_id"))
+
+                ## Enrich review with product info (if not present)
+                if product:
+                    review["product_name"] = product.get("name", review.get("product_name"))
+
                 data = {
                     "id": review.id,
+                    "product": review.product_name,
                     "user": review.customer_email or review.customer_name or "Anonymous",
                     "text": review.comment,
                     "date": (review.created or "")[:10],
@@ -183,6 +201,11 @@ def sub_callback(message):
                 print("Received payload:", payload)
                 review = json.loads(payload)
                 print("Decoded JSON review:", review)
+                customer = get_customer_info_by_id(review.get("customer_id"))
+                if customer:
+                    review["customer_name"] = customer.get("fullname", review.get("customer_name"))
+                    review["customer_email"] = customer.get("email", review.get("customer_email"))
+
                 data = {
                     "id": review.get("id"),
                     "user": review.get("customer_email") or review.get("customer_name") or "Anonymous",
@@ -255,6 +278,8 @@ def load_env_variables():
     THRESHOLD_DELETE = float(os.getenv("THRESHOLD_DELETE", "0.65"))
     THRESHOLD_FLAG = float(os.getenv("THRESHOLD_FLAG", "0.55"))
     SERVER_PORT = int(os.getenv("SERVER_PORT", "5000"))
+    JUMPSELLER_API_LOGIN = os.getenv("JUMPSELLER_API_LOGIN")
+    JUMPSELLER_API_TOKEN = os.getenv("JUMPSELLER_API_TOKEN")
     print(f"[CONFIG] AI_PROVIDER={AI_PROVIDER}, PUBSUB_ENABLED={PUBSUB_ENABLED}, THRESHOLD_DELETE={THRESHOLD_DELETE}, THRESHOLD_FLAG={THRESHOLD_FLAG}, SERVER_PORT={SERVER_PORT}")
 
 if __name__ == "__main__":

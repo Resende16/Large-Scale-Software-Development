@@ -44,3 +44,14 @@ variable "default_service_account_email" {
   type        = string
   default     = ""
 }
+
+variable "jumpseller_api_login" {
+  description = "Jumpseller API login credential."
+  type        = string
+  default     = ""
+}
+variable "jumpseller_api_token" {
+  description = "Jumpseller API token credential."
+  type        = string
+  default     = ""
+}

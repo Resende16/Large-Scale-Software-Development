@@ -1,3 +1,4 @@
+
 resource "google_cloud_run_v2_service" "default" {
   name     = var.service_name
   location = var.region
@@ -17,6 +18,13 @@ resource "google_cloud_run_v2_service" "default" {
         name  = "GOOGLE_CLOUD_PROJECT"
         value = var.project_id
       }
+        env {
+          name  = "JUMPSELLER_API_LOGIN"
+          value = var.jumpseller_api_login
+        }
+        env {
+          name  = "JUMPSELLER_API_TOKEN"
+          value = var.jumpseller_api_token
     }
   }
 }
