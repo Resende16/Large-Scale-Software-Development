@@ -17,7 +17,7 @@ from app.jumpseller.jump_seller_api import get_customer_info_by_id, get_product_
 
 app = Flask(__name__, static_folder="frontend/dist", static_url_path="/")
 CORS(app)
-
+# CORS(app, resources={r"/*": {"origins": "*"}})
 
 subscriber = None
 publisher = None
@@ -38,13 +38,20 @@ default_sample_reviews = [
 
 reviews_from_pubsub = []
 
-
+#server /static files
+# @app.route('/static/<path:path>')
+# def send_static(path):
+#     print("serving static file:", path)
+#     return send_from_directory('static', path)
+#
 @app.route('/', defaults={'path': ''})
 @app.route('/<path:path>')
 def index(path):
+    print("Serving path:", path)
     if path != "" and os.path.exists(os.path.join(app.static_folder, path)):
         return send_from_directory(app.static_folder, path)
     return send_from_directory(app.static_folder, 'index.html')
+
 
 @app.route("/reviews", methods=["GET"])
 def get_reviews():
