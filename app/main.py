@@ -5,6 +5,8 @@ from typing import Tuple
 
 import requests
 from flask import Flask, jsonify, request, send_from_directory, Response
+from flask_cors import CORS
+
 from requests.auth import HTTPBasicAuth
 from app.pubsub.subscriber import Subscriber
 from app.pubsub.publisher import Publisher
@@ -13,8 +15,9 @@ from dotenv import load_dotenv
 from app.protos import review_pb2
 from app.jumpseller.jump_seller_api import get_customer_info_by_id, get_product_info_by_id
 
-app = Flask(__name__, static_folder="frontend", static_url_path="/")
-
+app = Flask(__name__, static_folder="frontend/dist", static_url_path="/")
+CORS(app)
+# CORS(app, resources={r"/*": {"origins": "*"}})
 
 subscriber = None
 publisher = None
@@ -35,10 +38,19 @@ default_sample_reviews = [
 
 reviews_from_pubsub = []
 
-
-@app.route("/")
-def index():
-    return send_from_directory(app.static_folder, "index.html")
+#server /static files
+# @app.route('/static/<path:path>')
+# def send_static(path):
+#     print("serving static file:", path)
+#     return send_from_directory('static', path)
+#
+@app.route('/', defaults={'path': ''})
+@app.route('/<path:path>')
+def index(path):
+    print("Serving path:", path)
+    if path != "" and os.path.exists(os.path.join(app.static_folder, path)):
+        return send_from_directory(app.static_folder, path)
+    return send_from_directory(app.static_folder, 'index.html')
 
 
 @app.route("/reviews", methods=["GET"])

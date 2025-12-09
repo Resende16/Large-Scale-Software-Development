@@ -1,6 +1,7 @@
 dotenv
 flask
 flask-socketio
+flask-cors
 requests
 spacy
 google-cloud
