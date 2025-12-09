@@ -1,6 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
 import "../css/style.css";
 
+const API_HOST = (await import('../vars')).default;
+const BASE_URL = API_HOST.endsWith('/') ? API_HOST.slice(0, -1) : API_HOST;
+
 type RawReview = Record<string, any>;
 
 type Flag = { type: 'spam' | 'malicious' | 'safe'; label: string };
@@ -57,7 +60,7 @@ function mapRawToReview(r: RawReview): Review {
 
 async function fetchReviewsFromApi(): Promise<{ data: Review[]; usingSample: boolean }> {
     try {
-        const res = await fetch('/reviews', {headers: {Accept: 'application/json'}});
+        const res = await fetch(BASE_URL + '/reviews', {headers: {Accept: 'application/json'}});
         const payload = await res.json();
         const list: RawReview[] = Array.isArray(payload) ? payload : payload?.reviews ?? [];
         if (!list || list.length === 0) {
@@ -121,7 +124,7 @@ function detectLocalFlags(reviewText = '', forbiddenList: string[] = []) {
 async function backendAnalyze(review: Review, local: ReturnType<typeof detectLocalFlags>) {
     let ai = {label: 'unknown', score: 0};
     try {
-        const resp = await fetch('/ai/moderate', {
+        const resp = await fetch(BASE_URL + '/ai/moderate', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({id: review.id, text: review.text, local})
@@ -248,7 +251,7 @@ export default function ReviewsContainer() {
     async function handleRemove(id: number) {
         if (!window.confirm('Remove review ID ' + id + '? (simula ação de admin)')) return;
         try {
-            const resp = await fetch(`/reviews/${id}`, {method: 'DELETE'});
+            const resp = await fetch(BASE_URL + `/reviews/${id}`, {method: 'DELETE'});
             if (resp && !resp.ok) {
                 window.alert('Falha ao remover review no servidor.');
                 return;

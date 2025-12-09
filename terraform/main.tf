@@ -26,6 +26,9 @@ resource "google_cloud_run_v2_service" "default" {
           name  = "JUMPSELLER_API_TOKEN"
           value = var.jumpseller_api_token
         }
+        env {
+          name  = "API_HOST"
+          value = var.api_host
     }
   }
 }
