@@ -60,6 +60,7 @@ async function fetchSampleReviews() {
 
 // get reviews from  API
 let reviewsData = [];
+let usingSampleData = false;
 
 async function fetchReviews() {
     try {
@@ -77,7 +78,11 @@ async function fetchReviews() {
         // Fallback to local samples when API returns empty
         if (!list || list.length === 0) {
             console.warn('No reviews from API. Using local sampleReviews.');
+            usingSampleData = true;
             list = await fetchSampleReviews();
+        }
+        else {
+            usingSampleData = false;
         }
 
         reviewsData = list.map(r => ({
@@ -90,6 +95,7 @@ async function fetchReviews() {
     } catch (err) {
         console.error('Erro ao obter reviews, using local samples', err);
         const list = await fetchSampleReviews();
+        usingSampleData = true;
         reviewsData = list.map(r => ({
         id: r.id || r.review_id || Math.floor(Math.random() * 1e9),
         user: r.customer_name || r.user || r.author || 'Anónimo',
@@ -106,6 +112,18 @@ const container = document.getElementById('reviewsContainer');
 
 function renderReviews(reviews) {
     container.innerHTML = '';
+
+    // Show placeholder when using local samples
+    if (usingSampleData) {
+        const info = document.createElement('div');
+        info.className = 'sample-placeholder';
+        info.innerHTML = `
+          <strong>No reviews to moderate.</strong>
+          <span>The following are sample reviews for testing.</span>
+        `;
+        container.appendChild(info);
+    }
+    
     reviews.forEach(r => {
         const el = document.createElement('div');
         el.className = 'review';

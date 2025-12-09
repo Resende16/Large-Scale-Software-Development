@@ -274,3 +274,23 @@ textarea {
 .simple-alert.spam   { background: #f8d7d7; color: var(--danger-flag); border-color: #f1aeae; }
 .simple-alert.error   { background: #f8d7da; color: var(--danger-flag); border-color: #f1aeb5; }
 .simple-alert.info    { /* default */ }
+
+
+/* Placeholder when using local sample data */
+.sample-placeholder {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--border-radius);
+  border: 1px dashed var(--border-color);
+  background: #fffef5;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.sample-placeholder strong {
+  color: var(--text-color);
+  font-family: var(--font-heading);
+  font-weight: 700;
+}
