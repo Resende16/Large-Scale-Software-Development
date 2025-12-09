@@ -241,3 +241,85 @@ textarea {
     background:#e9ecef;
     color: var(--accent); 
 }
+
+#toastContainer {
+  position: fixed;
+  bottom: 20px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 1000;
+}
+
+.toast {
+  background: var(--card);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--box-shadow);
+  padding: 10px 14px;
+  border-radius: var(--button-radius);
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 200ms ease, transform 200ms ease;
+  font-family: var(--font-heading);
+  font-size: 13px;
+}
+.toast.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.toast.success { border-color: #a3cfbb; color: var(--ok); background:#d1e7dd; }
+.toast.error { border-color: #f1aeb5; color: var(--danger-flag); background:#f8d7da; }
+.toast.info { border-color: var(--border-color); }
+
+
+#modalRoot { position: fixed; inset: 0; z-index: 1001; }
+.modal-overlay {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.35);
+  opacity: 0;
+  transition: opacity 200ms ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.visible { opacity: 1; }
+
+.modal {
+  width: 480px;
+  max-width: calc(100% - 40px);
+  background: var(--card);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--box-shadow);
+  border-radius: var(--border-radius);
+  overflow: hidden;
+  animation: modalPop 180ms ease;
+}
+@keyframes modalPop {
+  from { transform: scale(0.98); opacity: 0.9; }
+  to   { transform: scale(1);     opacity: 1; }
+}
+
+.modal-header {
+  padding: 12px 16px;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  border-bottom: 1px solid var(--border-color);
+}
+.modal-body {
+  padding: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.modal-actions {
+  padding: 12px 16px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border-color);
+}
+.modal .btn.secondary {
+  background: var(--secondary-action-bg);
+  color: var(--secondary-action-text);
+}

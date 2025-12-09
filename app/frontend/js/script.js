@@ -217,7 +217,7 @@ async function checkAllSequential(reviews, delayMs = 250) {
     }
     await new Promise(res => setTimeout(res, delayMs));
   }
-  alert('Analysis completed');
+  showToast('Analysis completed', 'success');
 }
 
 async function analyzeAll() {
@@ -257,7 +257,7 @@ container.addEventListener('click', async (ev) => {
             console.warn('Simulated DELETE request failed (no backend)', e);
         }
         if (response && !response.ok) {
-            alert('Failed to remove review from server.');
+            showToast('Failed to remove review from server.', 'error', 4000);
             return;
         }
         reviewsData = reviewsData.filter(r => r.id !== id);
@@ -266,6 +266,7 @@ container.addEventListener('click', async (ev) => {
             reviewElement.remove();
         }
         console.log('Admin removed review', id);
+        showToast(`Review ${id} removed`, 'success');
         notifySeller(id)    
     }
     if (action === 'review') {
@@ -288,9 +289,90 @@ container.addEventListener('click', async (ev) => {
             message += '\n\nNo issues were found.';
         }
         
-        alert(message);
+        await showConfirm(message, { confirmText: 'OK', cancelText: 'Close' });
     }
 });
+
+async function checkAllSequential(reviews, delayMs = 250) {
+  for (const r of reviews.slice()) {
+    try {
+      await analyzeReview(r); 
+    } catch (e) {
+      console.error('analyzeReview error', e);
+    }
+    await new Promise(res => setTimeout(res, delayMs));
+  }
+  showToast('Analysis completed', 'success');
+}
+
+function ensureUiContainers() {
+  if (!document.getElementById('toastContainer')) {
+    const c = document.createElement('div');
+    c.id = 'toastContainer';
+    document.body.appendChild(c);
+  }
+  if (!document.getElementById('modalRoot')) {
+    const m = document.createElement('div');
+    m.id = 'modalRoot';
+    document.body.appendChild(m);
+  }
+}
+ensureUiContainers();
+
+function showToast(message, type = 'info', duration = 3000) {
+  const wrap = document.getElementById('toastContainer');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = message;
+  wrap.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('visible'));
+  setTimeout(() => {
+    t.classList.remove('visible');
+    t.addEventListener('transitionend', () => t.remove(), { once: true });
+  }, duration);
+}
+
+function showConfirm(message, options = { confirmText: 'Confirm', cancelText: 'Cancel' }) {
+  return new Promise((resolve) => {
+    const root = document.getElementById('modalRoot');
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+
+    const modal = document.createElement('div');
+    modal.className = 'modal';
+    modal.innerHTML = `
+      <div class="modal-header">Please confirm</div>
+      <div class="modal-body">${escapeHtml(message).replace(/\n/g, '<br>')}</div>
+      <div class="modal-actions">
+        <button class="btn secondary" data-action="cancel">${options.cancelText || 'Cancel'}</button>
+        <button class="btn" data-action="confirm">${options.confirmText || 'Confirm'}</button>
+      </div>
+    `;
+
+    overlay.appendChild(modal);
+    root.appendChild(overlay);
+
+    const cleanup = () => {
+      overlay.classList.remove('visible');
+      overlay.addEventListener('transitionend', () => overlay.remove(), { once: true });
+    };
+
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) {
+        resolve(false);
+        cleanup();
+      }
+    });
+    modal.querySelector('[data-action="cancel"]').addEventListener('click', () => {
+      resolve(false); cleanup();
+    });
+    modal.querySelector('[data-action="confirm"]').addEventListener('click', () => {
+      resolve(true); cleanup();
+    });
+
+    requestAnimationFrame(() => overlay.classList.add('visible'));
+  });
+}
 
 
 function notifySeller(reviewId) {
