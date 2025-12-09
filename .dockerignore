@@ -8,3 +8,11 @@ screenshots
 
 pubsub_mock
 subscriber_reviews_moderation.py
+
+**/node_modules
+**/build
+.DS_Store
+.vscode
+*.log
+.env
+.env.*
