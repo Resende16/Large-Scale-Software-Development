@@ -25,6 +25,39 @@
 //     });
 // }
 
+const sampleReviews = [
+  {
+    id: 101,
+    customer_name: 'Alice',
+    comment: 'Great product! Arrived on time and works perfectly.',
+    created_at: '2025-12-01T10:20:00Z'
+  },
+  {
+    id: 102,
+    customer_name: 'Bob',
+    comment: 'Click here for amazing promo: http://spam.example.com buy now!',
+    created_at: '2025-12-02T09:00:00Z'
+  },
+  {
+    id: 103,
+    customer_name: 'Carla',
+    comment: 'Not bad, but shipping took a while.',
+    created_at: '2025-12-03T12:45:00Z'
+  },
+  {
+    id: 104,
+    customer_name: 'Dan',
+    comment: 'free free free free https://example.com',
+    created_at: '2025-12-04T08:15:00Z'
+  }
+];
+
+async function fetchSampleReviews() {
+  return new Promise(resolve => {
+    setTimeout(() => resolve(sampleReviews), 300);
+  });
+}
+
 // get reviews from  API
 let reviewsData = [];
 
@@ -41,12 +74,11 @@ async function fetchReviews() {
         // O endpoint pode devolver uma lista direta ou um object com chave; normaliza para array
         let list = Array.isArray(payload) ? payload : (payload.reviews || []);
 
-        // if (list.length === 0) {
-        //     console.warn('Nenhuma review encontrada na API da Jumpseller. usar exemplos locais.');
-        //     reviewsData = await fetchSampleReviews();
-        //     renderReviews(reviewsData);
-        //     return reviewsData;
-        // }
+        // Fallback to local samples when API returns empty
+        if (!list || list.length === 0) {
+            console.warn('No reviews from API. Using local sampleReviews.');
+            list = await fetchSampleReviews();
+        }
 
         reviewsData = list.map(r => ({
             id: r.id || r.review_id || Math.floor(Math.random() * 1e9),
@@ -56,8 +88,15 @@ async function fetchReviews() {
         }));
 
     } catch (err) {
-        console.error('Erro ao obter reviews', err);
-    }
+        console.error('Erro ao obter reviews, using local samples', err);
+        const list = await fetchSampleReviews();
+        reviewsData = list.map(r => ({
+        id: r.id || r.review_id || Math.floor(Math.random() * 1e9),
+        user: r.customer_name || r.user || r.author || 'Anónimo',
+        text: r.comment || r.body || r.text || '',
+        date: (r.created_at || r.date || '').slice(0, 10) || new Date().toISOString().slice(0, 10)
+        }));
+  }
     return reviewsData;
 }
 
@@ -217,7 +256,7 @@ async function checkAllSequential(reviews, delayMs = 250) {
     }
     await new Promise(res => setTimeout(res, delayMs));
   }
-  showToast('Analysis completed', 'success');
+  showAlert('Analysis completed', 'success');
 }
 
 async function analyzeAll() {
@@ -227,7 +266,7 @@ async function analyzeAll() {
         res.push(out);
     }
     console.log('Analysis Completed', res);
-    alert('Analysis Completed');
+    showAlert('Analysis Completed', 'success');
 }
 
 fetchReviews().then(data => {
@@ -257,7 +296,7 @@ container.addEventListener('click', async (ev) => {
             console.warn('Simulated DELETE request failed (no backend)', e);
         }
         if (response && !response.ok) {
-            showToast('Failed to remove review from server.', 'error', 4000);
+            showAlert('Failed to remove review from server.', 'error', 3500);
             return;
         }
         reviewsData = reviewsData.filter(r => r.id !== id);
@@ -266,7 +305,6 @@ container.addEventListener('click', async (ev) => {
             reviewElement.remove();
         }
         console.log('Admin removed review', id);
-        showToast(`Review ${id} removed`, 'success');
         notifySeller(id)    
     }
     if (action === 'review') {
@@ -289,89 +327,34 @@ container.addEventListener('click', async (ev) => {
             message += '\n\nNo issues were found.';
         }
         
-        await showConfirm(message, { confirmText: 'OK', cancelText: 'Close' });
+        showAlert(message, status === 'Safe' ? 'success' : status === 'Malicious' ? 'malicious' : 'spam', 4000);
     }
 });
 
-async function checkAllSequential(reviews, delayMs = 250) {
-  for (const r of reviews.slice()) {
-    try {
-      await analyzeReview(r); 
-    } catch (e) {
-      console.error('analyzeReview error', e);
-    }
-    await new Promise(res => setTimeout(res, delayMs));
-  }
-  showToast('Analysis completed', 'success');
-}
-
-function ensureUiContainers() {
-  if (!document.getElementById('toastContainer')) {
+function ensureAlertContainer() {
+  if (!document.getElementById('inlineAlertContainer')) {
     const c = document.createElement('div');
-    c.id = 'toastContainer';
+    c.id = 'inlineAlertContainer';
     document.body.appendChild(c);
   }
-  if (!document.getElementById('modalRoot')) {
-    const m = document.createElement('div');
-    m.id = 'modalRoot';
-    document.body.appendChild(m);
-  }
 }
-ensureUiContainers();
+ensureAlertContainer();
 
-function showToast(message, type = 'info', duration = 3000) {
-  const wrap = document.getElementById('toastContainer');
-  const t = document.createElement('div');
-  t.className = `toast ${type}`;
-  t.textContent = message;
-  wrap.appendChild(t);
-  requestAnimationFrame(() => t.classList.add('visible'));
+function showAlert(message, type = 'info', duration = 2500) {
+  const wrap = document.getElementById('inlineAlertContainer');
+  const alertEl = document.createElement('div');
+  alertEl.className = `simple-alert ${type}`;
+  alertEl.textContent = message;
+  wrap.appendChild(alertEl);
+
+   // animate in
+  requestAnimationFrame(() => alertEl.classList.add('visible'));
+
+  // auto-dismiss
   setTimeout(() => {
-    t.classList.remove('visible');
-    t.addEventListener('transitionend', () => t.remove(), { once: true });
+    alertEl.classList.remove('visible');
+    alertEl.addEventListener('transitionend', () => alertEl.remove(), { once: true });
   }, duration);
-}
-
-function showConfirm(message, options = { confirmText: 'Confirm', cancelText: 'Cancel' }) {
-  return new Promise((resolve) => {
-    const root = document.getElementById('modalRoot');
-    const overlay = document.createElement('div');
-    overlay.className = 'modal-overlay';
-
-    const modal = document.createElement('div');
-    modal.className = 'modal';
-    modal.innerHTML = `
-      <div class="modal-header">Please confirm</div>
-      <div class="modal-body">${escapeHtml(message).replace(/\n/g, '<br>')}</div>
-      <div class="modal-actions">
-        <button class="btn secondary" data-action="cancel">${options.cancelText || 'Cancel'}</button>
-        <button class="btn" data-action="confirm">${options.confirmText || 'Confirm'}</button>
-      </div>
-    `;
-
-    overlay.appendChild(modal);
-    root.appendChild(overlay);
-
-    const cleanup = () => {
-      overlay.classList.remove('visible');
-      overlay.addEventListener('transitionend', () => overlay.remove(), { once: true });
-    };
-
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) {
-        resolve(false);
-        cleanup();
-      }
-    });
-    modal.querySelector('[data-action="cancel"]').addEventListener('click', () => {
-      resolve(false); cleanup();
-    });
-    modal.querySelector('[data-action="confirm"]').addEventListener('click', () => {
-      resolve(true); cleanup();
-    });
-
-    requestAnimationFrame(() => overlay.classList.add('visible'));
-  });
 }
 
 
