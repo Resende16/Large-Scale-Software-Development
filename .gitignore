@@ -45,6 +45,9 @@ Thumbs.db
 # Logs
 *.log
 
+**dist/
+**build/
+
 **/node_modules/
 npm-debug.log*
 yarn-debug.log*
