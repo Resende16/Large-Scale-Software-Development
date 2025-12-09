@@ -55,3 +55,9 @@ variable "jumpseller_api_token" {
   type        = string
   default     = ""
 }
+
+variable "api_host" {
+  description = "The host URL for the API."
+  type        = string
+  default     = ""
+}
