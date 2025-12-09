@@ -1,11 +1,10 @@
-
 resource "google_cloud_run_v2_service" "default" {
   name     = var.service_name
   location = var.region
 
   template {
     containers {
-      image = var.docker_image
+      image =
       ports {
         container_port = var.docker_port
       }
@@ -18,17 +17,18 @@ resource "google_cloud_run_v2_service" "default" {
         name  = "GOOGLE_CLOUD_PROJECT"
         value = var.project_id
       }
-        env {
-          name  = "JUMPSELLER_API_LOGIN"
-          value = var.jumpseller_api_login
-        }
-        env {
-          name  = "JUMPSELLER_API_TOKEN"
-          value = var.jumpseller_api_token
-        }
-        env {
-          name  = "API_HOST"
-          value = var.api_host
+      env {
+        name  = "JUMPSELLER_API_LOGIN"
+        value = var.jumpseller_api_login
+      }
+      env {
+        name  = "JUMPSELLER_API_TOKEN"
+        value = var.jumpseller_api_token
+      }
+      env {
+        name  = "API_HOST"
+        value = var.api_host
+      }
     }
   }
 }
