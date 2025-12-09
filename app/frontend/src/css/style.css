@@ -29,7 +29,7 @@
 
 body {
   font-family: var(--font-body);
-  background: var(--bg);
+  #background: var(--bg);
   margin:0;
   padding:24px;
   color: var(--text-color);
@@ -91,7 +91,6 @@ button#resetFlags:hover {
 
 
 .panel {
-  background: var(--card);
   padding: 12px;
   border-radius: var(--border-radius);
   box-shadow: var(--box-shadow);
@@ -111,7 +110,6 @@ button#resetFlags:hover {
   padding:12px;
   border-radius: var(--border-radius);
   border: 1px solid var(--border-color);
-  background: #fff;
 }
 
 .avatar {
