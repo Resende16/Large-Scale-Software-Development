@@ -190,6 +190,31 @@ function ReviewCard({review, onRemove, onVerify}: {
     );
 }
 
+function CustomAlertComponent({ message, type, isVisible, onTransitionEnd }: {
+    message: string;
+    type: 'success' | 'error' | 'warning' | 'info';
+    isVisible: boolean;
+    onTransitionEnd: () => void;
+}) {
+    const className = `custom-alert custom-alert-${type} ${isVisible ? 'alert-visible' : ''}`;
+    
+    // Split the message by newlines to render formatted text
+    const lines = message.split('\n');
+
+    return (
+        <div className="alert-container">
+            <div className={className} onTransitionEnd={onTransitionEnd}>
+                {lines.map((line, index) => (
+                    // Apply 'alert-title' style to the first line
+                    <p key={index} className={index === 0 ? 'alert-title' : ''}>
+                        {line}
+                    </p>
+                ))}
+            </div>
+        </div>
+    );
+}
+
 export default function ReviewsContainer() {
     const [reviews, setReviews] = useState<Review[]>([]);
     const [orig, setOrig] = useState<Review[]>([]);
@@ -206,6 +231,31 @@ export default function ReviewsContainer() {
             setUsingSample(us);
         })();
     }, []);
+
+    type AlertState = {
+        message: string;
+        type: 'success' | 'error' | 'warning' | 'info';
+        isVisible: boolean;
+    };
+
+    const [alert, setAlert] = useState<AlertState>({
+        message: '',
+        type: 'info',
+        isVisible: false,
+    });
+
+    function customAlert(message: string, type: AlertState['type']) {
+        setAlert({ message, type, isVisible: true });
+        setTimeout(() => {
+            setAlert(prev => ({ ...prev, isVisible: false }));
+        }, 3000);
+    }
+
+    const handleAlertTransitionEnd = () => {
+        if (!alert.isVisible) {
+            setAlert({ message: '', type: 'info', isVisible: false });
+        }
+    };
 
     async function analyzeSingleReviewById(id: number) {
         const review = reviews.find(r => r.id === id);
@@ -245,7 +295,7 @@ export default function ReviewsContainer() {
             await new Promise(res => setTimeout(res, delayMs));
         }
         setLoading(false);
-        window.alert('Analysis completed');
+        customAlert('Analysis completed', 'success');
     }
 
     async function handleRemove(id: number) {
@@ -253,14 +303,14 @@ export default function ReviewsContainer() {
         try {
             const resp = await fetch(BASE_URL + `/reviews/${id}`, {method: 'DELETE'});
             if (resp && !resp.ok) {
-                window.alert('Falha ao remover review no servidor.');
+                customAlert('Falha ao remover review no servidor.', 'error');
                 return;
             }
         } catch {
             // ignore, simulate removal
         }
         setReviews(prev => prev.filter(r => r.id !== id));
-        window.alert(`Review ${id} removed`);
+        customAlert(`Review ${id} removed`, 'success');
     }
 
     async function handleVerify(id: number) {
@@ -273,12 +323,16 @@ export default function ReviewsContainer() {
         let message = `Status: ${status}`;
         if (out.reasons.length > 0) message += `\n\nReasons:\n- ${out.reasons.join('\n- ')}`;
         else if (status === 'Safe') message += '\n\nNo issues were found.';
-        window.alert(message);
+        let alertType: AlertState['type'] = 'info';
+        if (status === 'Safe') alertType = 'success';
+        else if (status.includes('Spam') || status.includes('Malicious')) alertType = 'warning';
+        
+        customAlert(message, alertType);
     }
 
     function resetFlags() {
         setReviews(JSON.parse(JSON.stringify(orig || [])));
-        window.alert('Flags reset');
+        customAlert('Flags reset', 'info');
     }
 
     return (
@@ -323,6 +377,12 @@ export default function ReviewsContainer() {
                     ))}
                 </div>
             </div>
+            <CustomAlertComponent
+                message={alert.message}
+                type={alert.type}
+                isVisible={alert.isVisible}
+                onTransitionEnd={handleAlertTransitionEnd}
+            />
         </div>
     );
 }
