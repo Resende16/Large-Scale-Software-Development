@@ -15,6 +15,9 @@ export default defineConfig({
         },
         source: {
             define: {'import.meta.env.API_HOST': JSON.stringify(process.env.API_HOST)}
+        },
+        html: {
+            title: 'Moderation Page' 
         }
     }
 );
