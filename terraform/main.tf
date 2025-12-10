@@ -4,7 +4,7 @@ resource "google_cloud_run_v2_service" "default" {
 
   template {
     containers {
-      image =
+      image = var.docker_image
       ports {
         container_port = var.docker_port
       }
