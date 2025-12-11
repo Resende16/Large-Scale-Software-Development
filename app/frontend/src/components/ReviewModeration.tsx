@@ -300,6 +300,13 @@ export default function ReviewsContainer() {
 
     async function handleRemove(id: number) {
         if (!window.confirm('Remove review ID ' + id + '? (simula ação de admin)')) return;
+        
+        if (usingSample) {
+            setReviews(prev => prev.filter(r => r.id !== id));
+            customAlert(`Review ${id} removed (sample data)`, 'success');
+            return;
+        }
+        
         try {
             const resp = await fetch(BASE_URL + `/reviews/${id}`, {method: 'DELETE'});
             if (resp && !resp.ok) {
@@ -307,7 +314,10 @@ export default function ReviewsContainer() {
                 return;
             }
         } catch {
-            // ignore, simulate removal
+            // Network or server error — remove locally
+            setReviews(prev => prev.filter(r => r.id !== id));
+            customAlert('Removed locally (server unreachable).', 'warning');
+            return;
         }
         setReviews(prev => prev.filter(r => r.id !== id));
         customAlert(`Review ${id} removed`, 'success');
