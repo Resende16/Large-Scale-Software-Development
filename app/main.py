@@ -69,13 +69,20 @@ def get_reviews():
 def delete_review(review_id: int) -> tuple[Response, int]:
     print(f"Publishing delete for review_id={review_id}")
     print("Current reviews:", reviews_from_pubsub)
+    deleted_review = None
     if PUBSUB_ENABLED == "true":
-        publisher.publish_review_delete(review_id=str(review_id), status="auto_delete", wait=True)
-        deleted_review = next((r for r in reviews_from_pubsub if r.get("id") == review_id), None)
-        reviews_from_pubsub.remove(deleted_review)
+        publisher.publish_review_delete(review_id=review_id, wait=True)
+        try :
+            deleted_review = next((r for r in reviews_from_pubsub if r.get("id") == review_id), None)
+            reviews_from_pubsub.remove(deleted_review)
+        except ValueError:
+            pass
     else:
-        deleted_review = next((r for r in default_sample_reviews if r.get("id") == review_id), None)
-        default_sample_reviews.remove(deleted_review)
+        try :
+            deleted_review = next((r for r in default_sample_reviews if r.get("id") == review_id), None)
+            default_sample_reviews.remove(deleted_review)
+        except ValueError:
+            pass
     if not deleted_review:
         return jsonify({"deleted": False, "error": "Review not found"}), 404
     print("Deleting review:", deleted_review)
