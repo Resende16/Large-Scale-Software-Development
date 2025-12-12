@@ -73,10 +73,9 @@ class Subscriber:
     # Reset subscription to 24 hours ago (for reprocessing messages)
     # just for testing purposes, not to use in "final" production
     def reset(self) -> None:
-        client = self.subscriber
-        sub_path = client.subscription_path("ds-2526-mips", self.subscription_id)
+        sub_path = self.subscriber.subscription_path("ds-2526-mips", self.subscription_id)
         ts = timestamp_pb2.Timestamp()
-        dt = datetime.datetime.utcnow() - datetime.timedelta(hours=24)
+        dt = datetime.datetime.utcnow() - datetime.timedelta(hours=48)
         ts.FromDatetime(dt)
         seek_request_dict = {
             "subscription": sub_path,
@@ -84,8 +83,8 @@ class Subscriber:
         }
         request = pubsub_v1.types.SeekRequest(seek_request_dict)
         print("Seeking to time:", dt.isoformat())
-        client.seek(request=request)
-
+        self.subscriber.seek(request=request)
+        print("Subscription reset to 48 hours ago.")
 
     def start(self, callback: Optional[Callable] = None, blocking: bool = True,
               timeout: Optional[float] = None) -> None:

@@ -6,6 +6,8 @@ from typing import Optional
 from google.cloud import pubsub_v1
 from google.api_core.exceptions import AlreadyExists
 
+from app.protos import review_pb2
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
@@ -31,18 +33,26 @@ class Publisher:
         except Exception as e:
             logger.warning("Could not create topic: %s", e)
 
-    def publish_review_delete(self, review_id: str, status: str, wait: bool = True, timeout: float = 10.0) -> Optional[str]:
-        # TODO: adjust payload to include status if needed
-        payload = json.dumps({"id": review_id}).encode("utf-8")
+    def publish_review_delete(self, review_id: int, wait: bool = True, timeout: float = 10.0) -> Optional[str]:
+        print("Publishing review delete message for review ID:", review_id)
+        msg = review_pb2.Review()
+        msg.id = review_id
+
+        payload = msg.SerializeToString()
+        attributes = {
+            "content-type": "application/x-protobuf",
+            "proto-full-name": msg.DESCRIPTOR.full_name,
+        }
         try:
             self.create_topic_if_needed()
-            future = self.publisher.publish(self.topic_path, payload)
-            logger.info("Published to %s: id=%s status=%s", self.topic_path, review_id, status)
+            future = self.publisher.publish(self.topic_path, payload, **attributes)
+            logger.info("Published to %s: id=%s", self.topic_path, review_id )
             if wait:
                 message_id = future.result(timeout=timeout)
                 logger.info("Message published, id=%s", message_id)
+                logger.info("✅ Published review ID %s (Msg ID: %s)", review_id, message_id)
                 return message_id
             return None
         except Exception as e:
-            logger.exception("Error publishing message: %s", e)
+            logger.exception("Failed to publish review ID %s: %s", review_id, e)
             return None

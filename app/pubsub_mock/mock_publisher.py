@@ -5,11 +5,12 @@ import random
 from datetime import datetime
 from google.cloud import pubsub_v1
 from faker import Faker
-import review_pb2 ## TODO: workaound for import path (fix later)
+from app.protos import review_pb2
+from google.protobuf.timestamp_pb2 import Timestamp
 
 # --- CONFIGURATION ---
 PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT", "meic07t3")
-TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "new-reviews")
+TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "new_review_topic")
 
 publisher = pubsub_v1.PublisherClient()
 topic_path = publisher.topic_path(PROJECT_ID, TOPIC_ID)
@@ -37,11 +38,9 @@ def generate_review_pb():
     r.id = random.randint(10000, 99999)
     r.product_id = random.randint(1, 100)
     r.customer_id = random.randint(500, 5000)
-    r.customer_name = fake.name()
-    r.customer_email = fake.email()
     r.rating = random.randint(1, 5)
     r.comment = fake.text(max_nb_chars=80)
-    r.created = datetime.now().isoformat() + "Z"
+    r.created_at.FromDatetime(datetime.utcnow())
     return r
 
 

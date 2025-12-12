@@ -11,6 +11,7 @@ from google.protobuf import symbol_database as _symbol_database
 _sym_db = _symbol_database.Default()
 
 
+from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
 DESCRIPTOR = _descriptor.FileDescriptor(
@@ -19,8 +20,9 @@ DESCRIPTOR = _descriptor.FileDescriptor(
   syntax='proto3',
   serialized_options=None,
   create_key=_descriptor._internal_create_key,
-  serialized_pb=b'\n\x0creview.proto\x12\x06protos\"\x9e\x01\n\x06Review\x12\n\n\x02id\x18\x01 \x01(\x05\x12\x12\n\nproduct_id\x18\x02 \x01(\x05\x12\x13\n\x0b\x63ustomer_id\x18\x03 \x01(\x05\x12\x15\n\rcustomer_name\x18\x04 \x01(\t\x12\x16\n\x0e\x63ustomer_email\x18\x05 \x01(\t\x12\x0e\n\x06rating\x18\x06 \x01(\x05\x12\x0f\n\x07\x63omment\x18\x07 \x01(\t\x12\x0f\n\x07\x63reated\x18\x08 \x01(\tb\x06proto3'
-)
+  serialized_pb=b'\n\x0creview.proto\x12\x06protos\x1a\x1fgoogle/protobuf/timestamp.proto\"\xec\x01\n\x06Review\x12\n\n\x02id\x18\x01 \x01(\x03\x12\x17\n\nproduct_id\x18\x02 \x01(\x03H\x00\x88\x01\x01\x12\x18\n\x0b\x63ustomer_id\x18\x03 \x01(\x03H\x01\x88\x01\x01\x12\x13\n\x06rating\x18\x04 \x01(\x05H\x02\x88\x01\x01\x12\x14\n\x07\x63omment\x18\x05 \x01(\tH\x03\x88\x01\x01\x12\x33\n\ncreated_at\x18\x06 \x01(\x0b\x32\x1a.google.protobuf.TimestampH\x04\x88\x01\x01\x42\r\n\x0b_product_idB\x0e\n\x0c_customer_idB\t\n\x07_ratingB\n\n\x08_commentB\r\n\x0b_created_atb\x06proto3'
+  ,
+  dependencies=[google_dot_protobuf_dot_timestamp__pb2.DESCRIPTOR,])
 
 
 
@@ -35,57 +37,43 @@ _REVIEW = _descriptor.Descriptor(
   fields=[
     _descriptor.FieldDescriptor(
       name='id', full_name='protos.Review.id', index=0,
-      number=1, type=5, cpp_type=1, label=1,
+      number=1, type=3, cpp_type=2, label=1,
       has_default_value=False, default_value=0,
       message_type=None, enum_type=None, containing_type=None,
       is_extension=False, extension_scope=None,
       serialized_options=None, file=DESCRIPTOR,  create_key=_descriptor._internal_create_key),
     _descriptor.FieldDescriptor(
       name='product_id', full_name='protos.Review.product_id', index=1,
-      number=2, type=5, cpp_type=1, label=1,
+      number=2, type=3, cpp_type=2, label=1,
       has_default_value=False, default_value=0,
       message_type=None, enum_type=None, containing_type=None,
       is_extension=False, extension_scope=None,
       serialized_options=None, file=DESCRIPTOR,  create_key=_descriptor._internal_create_key),
     _descriptor.FieldDescriptor(
       name='customer_id', full_name='protos.Review.customer_id', index=2,
-      number=3, type=5, cpp_type=1, label=1,
+      number=3, type=3, cpp_type=2, label=1,
       has_default_value=False, default_value=0,
       message_type=None, enum_type=None, containing_type=None,
       is_extension=False, extension_scope=None,
       serialized_options=None, file=DESCRIPTOR,  create_key=_descriptor._internal_create_key),
     _descriptor.FieldDescriptor(
-      name='customer_name', full_name='protos.Review.customer_name', index=3,
-      number=4, type=9, cpp_type=9, label=1,
-      has_default_value=False, default_value=b"".decode('utf-8'),
+      name='rating', full_name='protos.Review.rating', index=3,
+      number=4, type=5, cpp_type=1, label=1,
+      has_default_value=False, default_value=0,
       message_type=None, enum_type=None, containing_type=None,
       is_extension=False, extension_scope=None,
       serialized_options=None, file=DESCRIPTOR,  create_key=_descriptor._internal_create_key),
     _descriptor.FieldDescriptor(
-      name='customer_email', full_name='protos.Review.customer_email', index=4,
+      name='comment', full_name='protos.Review.comment', index=4,
       number=5, type=9, cpp_type=9, label=1,
       has_default_value=False, default_value=b"".decode('utf-8'),
       message_type=None, enum_type=None, containing_type=None,
       is_extension=False, extension_scope=None,
       serialized_options=None, file=DESCRIPTOR,  create_key=_descriptor._internal_create_key),
     _descriptor.FieldDescriptor(
-      name='rating', full_name='protos.Review.rating', index=5,
-      number=6, type=5, cpp_type=1, label=1,
-      has_default_value=False, default_value=0,
-      message_type=None, enum_type=None, containing_type=None,
-      is_extension=False, extension_scope=None,
-      serialized_options=None, file=DESCRIPTOR,  create_key=_descriptor._internal_create_key),
-    _descriptor.FieldDescriptor(
-      name='comment', full_name='protos.Review.comment', index=6,
-      number=7, type=9, cpp_type=9, label=1,
-      has_default_value=False, default_value=b"".decode('utf-8'),
-      message_type=None, enum_type=None, containing_type=None,
-      is_extension=False, extension_scope=None,
-      serialized_options=None, file=DESCRIPTOR,  create_key=_descriptor._internal_create_key),
-    _descriptor.FieldDescriptor(
-      name='created', full_name='protos.Review.created', index=7,
-      number=8, type=9, cpp_type=9, label=1,
-      has_default_value=False, default_value=b"".decode('utf-8'),
+      name='created_at', full_name='protos.Review.created_at', index=5,
+      number=6, type=11, cpp_type=10, label=1,
+      has_default_value=False, default_value=None,
       message_type=None, enum_type=None, containing_type=None,
       is_extension=False, extension_scope=None,
       serialized_options=None, file=DESCRIPTOR,  create_key=_descriptor._internal_create_key),
@@ -100,11 +88,52 @@ _REVIEW = _descriptor.Descriptor(
   syntax='proto3',
   extension_ranges=[],
   oneofs=[
+    _descriptor.OneofDescriptor(
+      name='_product_id', full_name='protos.Review._product_id',
+      index=0, containing_type=None,
+      create_key=_descriptor._internal_create_key,
+    fields=[]),
+    _descriptor.OneofDescriptor(
+      name='_customer_id', full_name='protos.Review._customer_id',
+      index=1, containing_type=None,
+      create_key=_descriptor._internal_create_key,
+    fields=[]),
+    _descriptor.OneofDescriptor(
+      name='_rating', full_name='protos.Review._rating',
+      index=2, containing_type=None,
+      create_key=_descriptor._internal_create_key,
+    fields=[]),
+    _descriptor.OneofDescriptor(
+      name='_comment', full_name='protos.Review._comment',
+      index=3, containing_type=None,
+      create_key=_descriptor._internal_create_key,
+    fields=[]),
+    _descriptor.OneofDescriptor(
+      name='_created_at', full_name='protos.Review._created_at',
+      index=4, containing_type=None,
+      create_key=_descriptor._internal_create_key,
+    fields=[]),
   ],
-  serialized_start=25,
-  serialized_end=183,
+  serialized_start=58,
+  serialized_end=294,
 )
 
+_REVIEW.fields_by_name['created_at'].message_type = google_dot_protobuf_dot_timestamp__pb2._TIMESTAMP
+_REVIEW.oneofs_by_name['_product_id'].fields.append(
+  _REVIEW.fields_by_name['product_id'])
+_REVIEW.fields_by_name['product_id'].containing_oneof = _REVIEW.oneofs_by_name['_product_id']
+_REVIEW.oneofs_by_name['_customer_id'].fields.append(
+  _REVIEW.fields_by_name['customer_id'])
+_REVIEW.fields_by_name['customer_id'].containing_oneof = _REVIEW.oneofs_by_name['_customer_id']
+_REVIEW.oneofs_by_name['_rating'].fields.append(
+  _REVIEW.fields_by_name['rating'])
+_REVIEW.fields_by_name['rating'].containing_oneof = _REVIEW.oneofs_by_name['_rating']
+_REVIEW.oneofs_by_name['_comment'].fields.append(
+  _REVIEW.fields_by_name['comment'])
+_REVIEW.fields_by_name['comment'].containing_oneof = _REVIEW.oneofs_by_name['_comment']
+_REVIEW.oneofs_by_name['_created_at'].fields.append(
+  _REVIEW.fields_by_name['created_at'])
+_REVIEW.fields_by_name['created_at'].containing_oneof = _REVIEW.oneofs_by_name['_created_at']
 DESCRIPTOR.message_types_by_name['Review'] = _REVIEW
 _sym_db.RegisterFileDescriptor(DESCRIPTOR)
 

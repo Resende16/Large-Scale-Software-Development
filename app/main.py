@@ -69,13 +69,20 @@ def get_reviews():
 def delete_review(review_id: int) -> tuple[Response, int]:
     print(f"Publishing delete for review_id={review_id}")
     print("Current reviews:", reviews_from_pubsub)
+    deleted_review = None
     if PUBSUB_ENABLED == "true":
-        publisher.publish_review_delete(review_id=str(review_id), status="auto_delete", wait=True)
-        deleted_review = next((r for r in reviews_from_pubsub if r.get("id") == review_id), None)
-        reviews_from_pubsub.remove(deleted_review)
+        publisher.publish_review_delete(review_id=review_id, wait=True)
+        try :
+            deleted_review = next((r for r in reviews_from_pubsub if r.get("id") == review_id), None)
+            reviews_from_pubsub.remove(deleted_review)
+        except ValueError:
+            pass
     else:
-        deleted_review = next((r for r in default_sample_reviews if r.get("id") == review_id), None)
-        default_sample_reviews.remove(deleted_review)
+        try :
+            deleted_review = next((r for r in default_sample_reviews if r.get("id") == review_id), None)
+            default_sample_reviews.remove(deleted_review)
+        except ValueError:
+            pass
     if not deleted_review:
         return jsonify({"deleted": False, "error": "Review not found"}), 404
     print("Deleting review:", deleted_review)
@@ -184,25 +191,27 @@ def sub_callback(message):
             try:
                 review = review_pb2.Review()
                 review.ParseFromString(message.data)
-                customer = get_customer_info_by_id(review.get("customer_id"))
-                ## Enrich review with customer info (if not present)
+                customer = get_customer_info_by_id(review.customer_id)
+                customer_name = None
+                customer_email = None
                 if customer:
-                    review["customer_name"] = customer.get("fullname", review.get("customer_name"))
-                    review["customer_email"] = customer.get("email", review.get("customer_email"))
-                product = get_product_info_by_id(review.get("product_id"))
-
-                ## Enrich review with product info (if not present)
+                    customer_name = customer.get("fullname", review.customer_name)
+                    customer_email = customer.get("email", review.customer_email)
+                product = get_product_info_by_id(review.product_id)
+                product_name = None
                 if product:
-                    review["product_name"] = product.get("name", review.get("product_name"))
-
+                    product_name = product.get("name", "Unknown Product")
                 data = {
                     "id": review.id,
-                    "product": review.product_name,
-                    "user": review.customer_email or review.customer_name or "Anonymous",
+                    "product": review.product_id,
+                    "product_name": product_name,
+                    "user": customer_name or customer_email or str(review.customer_id) or "Anonymous",
                     "text": review.comment,
-                    "date": (review.created or "")[:10],
+                    # get protobuf timestamp as ISO string
+                    "date": review.created_at.ToDatetime().strftime("%Y-%m-%d") if review.HasField(
+                        "created_at") else "",
                 }
-                print(f"📥 Protobuf message received: id={data['id']} review={review}")
+                print(f"📥 Protobuf data received: data={data}")
             except Exception:
                 data = None
 
