@@ -8,18 +8,27 @@ VERSION = "0.1"
 running = True
 
 def sub_callback(message):
+    # try parse protobuff msg. if fails, do json
     try:
-        payload = message.data.decode("utf-8")
-        data = json.loads(payload)
-        print(f"📥 Message received - review_id={data.get('id')} payload={payload}")
+        from app.protos import review_pb2
+        review_msg = review_pb2.Review()
+        review_msg.ParseFromString(message.data)
+        print(f"📥 Protobuf Message received - review_id={review_msg.id} rating={review_msg.rating} comment={review_msg.comment}")
     except Exception as e:
-        print("Error processing message:", e)
+        print("Protobuf parsing failed, trying JSON:", e)
+        try:
+            payload = message.data.decode("utf-8")
+            data = json.loads(payload)
+            print(f"📥 JSON Message received - review_id={data.get('id')} payload={payload}")
+        except Exception as e_json:
+            print("Error processing JSON message:", e_json)
     finally:
         try:
             message.ack()
             print("Message acknowledged")
-        except Exception as e:
-            print("Error acknowledging message:", e)
+        except Exception as e_ack:
+            print("Error acknowledging message:", e_ack)
+
 
 def _handle_signal(sig, frame):
     global running
@@ -29,8 +38,8 @@ def _handle_signal(sig, frame):
 def main():
     global running
     PROJECT_ID = os.getenv("GOOGLE_CLOUD_PROJECT", "meic07t3")
-    TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "reviews-moderation")
-    SUBSCRIPTION_ID = os.getenv("PUBSUB_SUBSCRIPTION_ID", "reviews-moderation-sub")
+    TOPIC_ID = os.getenv("PUBSUB_TOPIC_ID", "review_moderation_topic")
+    SUBSCRIPTION_ID = os.getenv("PUBSUB_SUBSCRIPTION_ID", "review-moderation-sub")
 
     print(f"Subscriber version {VERSION} - starting for topic '{TOPIC_ID}' (project: {PROJECT_ID})")
 

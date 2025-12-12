@@ -191,25 +191,27 @@ def sub_callback(message):
             try:
                 review = review_pb2.Review()
                 review.ParseFromString(message.data)
-                customer = get_customer_info_by_id(review.get("customer_id"))
-                ## Enrich review with customer info (if not present)
+                customer = get_customer_info_by_id(review.customer_id)
+                customer_name = None
+                customer_email = None
                 if customer:
-                    review["customer_name"] = customer.get("fullname", review.get("customer_name"))
-                    review["customer_email"] = customer.get("email", review.get("customer_email"))
-                product = get_product_info_by_id(review.get("product_id"))
-
-                ## Enrich review with product info (if not present)
+                    customer_name = customer.get("fullname", review.customer_name)
+                    customer_email = customer.get("email", review.customer_email)
+                product = get_product_info_by_id(review.product_id)
+                product_name = None
                 if product:
-                    review["product_name"] = product.get("name", review.get("product_name"))
-
+                    product_name = product.get("name", "Unknown Product")
                 data = {
                     "id": review.id,
-                    "product": review.product_name,
-                    "user": review.customer_email or review.customer_name or "Anonymous",
+                    "product": review.product_id,
+                    "product_name": product_name,
+                    "user": customer_name or customer_email or str(review.customer_id) or "Anonymous",
                     "text": review.comment,
-                    "date": (review.created or "")[:10],
+                    # get protobuf timestamp as ISO string
+                    "date": review.created_at.ToDatetime().strftime("%Y-%m-%d") if review.HasField(
+                        "created_at") else "",
                 }
-                print(f"📥 Protobuf message received: id={data['id']} review={review}")
+                print(f"📥 Protobuf data received: data={data}")
             except Exception:
                 data = None
 
