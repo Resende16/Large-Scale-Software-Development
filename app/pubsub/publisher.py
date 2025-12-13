@@ -1,9 +1,11 @@
+import base64
 import os
 import json
 import logging
 from typing import Optional
 
-from google.cloud import pubsub_v1
+from google.auth import jwt
+from google.cloud import pubsub_v1, secretmanager
 from google.api_core.exceptions import AlreadyExists
 
 from app.protos import review_pb2
@@ -16,13 +18,27 @@ class Publisher:
     def __init__(
         self,
         project_id: Optional[str] = None,
-        topic_id: str = "review_moderation",
+        topic_id: str = "review_moderation_topic                                                                    ",
         publisher_client: Optional[pubsub_v1.PublisherClient] = None,
     ) -> None:
         self.project_id = project_id or os.getenv("GOOGLE_CLOUD_PROJECT", "meic07t3")
         self.topic_id = topic_id
-        self.publisher = publisher_client or pubsub_v1.PublisherClient()
-        self.topic_path = self.publisher.topic_path(self.project_id, self.topic_id)
+
+        sm_client = secretmanager.SecretManagerServiceClient()
+        name = f"projects/{project_id}/secrets/ds-2526-mips-credentials/versions/latest"
+        response = sm_client.access_secret_version(name=name)
+        service_account_info = json.loads(base64.decodebytes(response.payload.data))
+        self.credentials = jwt.Credentials.from_service_account_info(
+            service_account_info, audience="https://pubsub.googleapis.com/google.pubsub.v1.Subscriber"
+        )
+
+        print("Credentials obtained, initializing publisher client...")
+        self.publisher = publisher_client or pubsub_v1.PublisherClient(credentials=self.credentials)
+
+        print("Publisher client initialized.")
+        account_info_project_id = service_account_info["project_id"]
+        print("Account info project ID:", account_info_project_id)
+        self.topic_path = self.publisher.topic_path(account_info_project_id, self.topic_id)
 
     def create_topic_if_needed(self) -> None:
         try:
