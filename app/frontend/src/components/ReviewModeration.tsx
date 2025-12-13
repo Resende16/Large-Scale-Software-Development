@@ -299,12 +299,14 @@ export default function ReviewsContainer() {
     }
 
     async function handleRemove(id: number) {
-        if (!window.confirm('Remove review ID ' + id + '? (simula ação de admin)')) return;
         
         if (usingSample) {
             setReviews(prev => prev.filter(r => r.id !== id));
             customAlert(`Review ${id} removed (sample data)`, 'success');
             return;
+        }
+        else{
+            customAlert(`Review ${id} removed`, 'success');
         }
         
         try {
