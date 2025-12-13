@@ -189,14 +189,16 @@ def sub_callback(message):
         data = None
         if review_pb2 is not None:
             try:
+                print("Trying to parse protobuf message...")
+                print("Raw message data:", message.data)
                 review = review_pb2.Review()
                 review.ParseFromString(message.data)
                 customer = get_customer_info_by_id(review.customer_id)
                 customer_name = None
                 customer_email = None
                 if customer:
-                    customer_name = customer.get("fullname", review.customer_name)
-                    customer_email = customer.get("email", review.customer_email)
+                    customer_name = customer.get("fullname")
+                    customer_email = customer.get("email")
                 product = get_product_info_by_id(review.product_id)
                 product_name = None
                 if product:
@@ -310,7 +312,7 @@ if __name__ == "__main__":
     try:
         if os.getenv("PUBSUB_ENABLED", "false").lower() == "true":
             subscriber = subscribe_reviews()
-            subscriber.reset()
+            #subscriber.reset()
             publisher = publisher_moderation()
         app.run(host="0.0.0.0", port=SERVER_PORT)
     except KeyboardInterrupt:
