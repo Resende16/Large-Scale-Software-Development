@@ -89,6 +89,10 @@ div.wrap button#resetFlags:hover {
   filter: brightness(1.1); 
 }
 
+div.wrap .panel button.btn {
+  font-size: 13px;
+}
+
 
 div.wrap .panel {
   padding: 12px;
