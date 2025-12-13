@@ -29,7 +29,7 @@ class Publisher:
         response = sm_client.access_secret_version(name=name)
         service_account_info = json.loads(base64.decodebytes(response.payload.data))
         self.credentials = jwt.Credentials.from_service_account_info(
-            service_account_info, audience="https://pubsub.googleapis.com/google.pubsub.v1.Subscriber"
+            service_account_info, audience="https://pubsub.googleapis.com/google.pubsub.v1.Publisher"
         )
 
         print("Credentials obtained, initializing publisher client...")
